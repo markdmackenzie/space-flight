@@ -40,7 +40,7 @@ button{font:inherit;color:inherit;background:none;border:1.5px solid #7f8cff;bor
   <p id="note"></p>
 </div>
 <script>
-const BUILD = 5;
+const BUILD = 6;
 const $ = id => document.getElementById(id);
 const cv = $('c'), g = cv.getContext('2d');
 let W, H, F;
@@ -65,10 +65,10 @@ const cube=[], ico=[];
 for(const x of [-1,1]) for(const y of [-1,1]) for(const z of [-1,1]) cube.push([x,y,z]);
 for(const a of [-1,1]) for(const b of [-P,P]) ico.push([0,a,b],[a,b,0],[b,0,a]);
 const SHAPES = [
-  {m:mesh(cube), col:'#59e1ff'},
-  {m:mesh([[1,1,1],[-1,-1,1],[-1,1,-1],[1,-1,-1]]), col:'#ff6fb5'},
-  {m:mesh([[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]), col:'#ffd45c'},
-  {m:mesh(ico), col:'#7dff9a'}
+  {m:mesh(cube), col:'#8fd3ff'},
+  {m:mesh([[1,1,1],[-1,-1,1],[-1,1,-1],[1,-1,-1]]), col:'#8fd3ff'},
+  {m:mesh([[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]), col:'#8fd3ff'},
+  {m:mesh(ico), col:'#8fd3ff'}
 ];
 
 /* ---------- presents ---------- */
@@ -87,7 +87,7 @@ const GIFT = (() => {
   }
   return {v, box, rib};
 })();
-const PAPER = [['#b48cff','#ffffff'], ['#ff8a5c','#8ff5e6'], ['#4fd8c4','#ffd1f0']];
+const PAPER = [['#ff6fd0','#ffffff'], ['#ffb02e','#ffffff'], ['#c58bff','#ffe45c']];
 
 function newGift(){
   const c = PAPER[Math.random()*PAPER.length|0], d = rnd(130,190);
@@ -117,12 +117,13 @@ function swept(a, b, rad){
 }
 
 /* ---------- world ---------- */
-const FAR = 240, NEAR = 0.4, BOXX = 55, BOXY = 38, COUNT = 360;
+const FAR = 240, NEAR = 0.4, BOXX = 55, BOXY = 38, COUNT = 600;
 const VMAX = 216, VREV = 12, ZERO = 0.25;   // top speed, reverse speed, zero's height on the slider
 // ship orientation: right, up and forward unit vectors (no horizon, no limits)
 const me = {p:[0,0,0], r:[1,0,0], u:[0,1,0], f:[0,0,1], speed:14};
 let objs = [], stars = [], gift = null, giftWait = 3, gifts = 0, sparks = [], cheer = 0, target = 14, bounce = 0, shake = 0, safe = 0, hits = 0, dist = 0, running = false;
 const rnd = (a,b) => a + Math.random()*(b-a);
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 const dot = (a,b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
 const add = (a,b,k) => [a[0]+b[0]*k, a[1]+b[1]*k, a[2]+b[2]*k];
 const unit = a => { const l = Math.hypot(...a); return [a[0]/l, a[1]/l, a[2]/l]; };
@@ -135,8 +136,22 @@ function turn(yaw, pitch){
   let u = add(add(me.u, f, -dot(me.u, f)), r, -dot(me.u, r));
   me.f = f; me.r = r; me.u = unit(u);
 }
+// Crowding varies across space: smooth random noise, fixed in the world, so there are thickets and open water.
+const CLUMP = 110;                      // rough size of a thicket or clearing
+let seed = Math.random()*1000;
+const hash = (x,y,z) => { const h = Math.sin(x*127.1 + y*311.7 + z*74.7 + seed)*43758.5453; return h - Math.floor(h); };
+function crowding(p){
+  const q = p.map(c => c/CLUMP), i = q.map(Math.floor);
+  const [u,v,w] = q.map((c,k) => { const f = c - i[k]; return f*f*(3-2*f); });
+  const mix = (a,b,t) => a + (b-a)*t;
+  const at = (x,y,z) => hash(i[0]+x, i[1]+y, i[2]+z);
+  const n = mix(mix(mix(at(0,0,0),at(1,0,0),u), mix(at(0,1,0),at(1,1,0),u), v),
+                mix(mix(at(0,0,1),at(1,0,1),u), mix(at(0,1,1),at(1,1,1),u), v), w);
+  return clamp((n - 0.5)*7, 0, 1);
+}
 function place(o, near, far = FAR){
   o.p = add(add(add(me.p, me.f, rnd(near, far)), me.r, rnd(-BOXX, BOXX)), me.u, rnd(-BOXY, BOXY));
+  o.off = Math.random() > 0.008 + 0.992*crowding(o.p);   // thinned out: not there
 }
 function newObj(){
   const k = SHAPES[Math.random()*SHAPES.length|0];
@@ -155,7 +170,6 @@ reset();
 
 /* ---------- input ---------- */
 let mode = 'touch', steer = 0, climb = 0, invert = false, up = null, neutral = null, gotEvent = false;
-const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 const dead = (v,d) => Math.abs(v) < d ? 0 : v - Math.sign(v)*d;
 
 addEventListener('deviceorientation', e => {
@@ -286,6 +300,7 @@ function step(dt){
         place(o, -65, -8); o.a = 0; continue;
       }
     }
+    if(o.off) continue;
     // no hits while backing up: you couldn't see them coming
     if(bounce <= 0 && safe <= 0 && !backing && swept(a, b, o.r*0.8 + 0.7)){
       bounce = 0.8; safe = 1.6; shake = 1; hits++;
@@ -318,7 +333,7 @@ function draw(){
     if(z > 0.4) g.fillRect(dot(s.d, me.r)/z*F, -dot(s.d, me.u)/z*F, s.s, s.s);
   }
 
-  const list = objs.map(o => { const [x,y,z] = toCam(o.p); return {o,x,y,z}; })
+  const list = objs.filter(o => !o.off).map(o => { const [x,y,z] = toCam(o.p); return {o,x,y,z}; })
     .filter(q => q.z > -q.o.r && q.z < FAR && Math.abs(q.x) < q.z + 6 && Math.abs(q.y) < q.z*0.7 + 6)
     .sort((a,b) => b.z-a.z);
   if(gift){

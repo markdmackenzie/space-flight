@@ -1,5 +1,9 @@
 # Changes
 
+## Build 6 (2026-12-30)
+- All obstacles are the same light blue; presents use pink, gold and violet so they stand out.
+- Uneven crowding: dense thickets and wide open stretches.
+
 ## Build 5 (2026-12-30)
 - Backing up: shapes that would run into you from behind never appear. Others can still come into view.
 
