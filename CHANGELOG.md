@@ -1,5 +1,8 @@
 # Changes
 
+## Build 3 (2026-12-30)
+- Placeholder name "Spaceflight" and octahedron icon for the browser tab and iPhone Home Screen.
+
 ## Build 2 (2026-12-30)
 - Free flight: turn the phone to go left and right, tip it to go up and down.
 - Shapes scattered through the whole view.

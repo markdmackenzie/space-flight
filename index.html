@@ -3,7 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Space Flight 2</title>
+<title>Spaceflight</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Spaceflight">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="claude:search" content="A first-person space flying game for a phone held in landscape. Turn the phone like a steering wheel to go left and right, tip it to go up and down, and use a thumb slider for speed, dodging tumbling wireframe shapes. Touch and keyboard controls also work.">
 <style>
 html,body{margin:0;height:100%;background:#03040a;overflow:hidden;color:#dfe6ff;font:15px -apple-system,system-ui,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
@@ -27,7 +31,7 @@ button{font:inherit;color:inherit;background:none;border:1.5px solid #7f8cff;bor
 <div id="bar" hidden><button id="center">Re-center</button><button id="pause">Pause</button></div>
 <div id="slider" hidden role="slider" aria-label="Speed"><div id="knob"></div></div>
 <div id="menu">
-  <h1>Space Flight</h1>
+  <h1>Spaceflight</h1>
   <p>Hold your phone in landscape. <b>Turn it like a steering wheel</b> to steer. <b>Tip the top away</b> to dive, <b>toward you</b> to climb. Set your speed with the <b>thumb slider</b>.</p>
   <button id="tilt">Start with tilt</button>
   <button id="touch">Start with touch</button>
@@ -35,7 +39,7 @@ button{font:inherit;color:inherit;background:none;border:1.5px solid #7f8cff;bor
   <p id="note"></p>
 </div>
 <script>
-const BUILD = 2;
+const BUILD = 3;
 const $ = id => document.getElementById(id);
 const cv = $('c'), g = cv.getContext('2d');
 let W, H, F;
