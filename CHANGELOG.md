@@ -1,5 +1,11 @@
 # Changes
 
+## Build 4 (2026-12-30)
+- Speed slider: stop sits a quarter of the way up; below it you back up (up to 12); top speed raised from 36 to 216, with finer control at low speeds.
+- Wrapped presents appear ahead now and then. Fly into one to capture it: burst, "Got it!", chime and a gift count.
+- More and farther-visible shapes to suit the higher speed. No hits while backing up.
+- Readout digits stay in fixed positions.
+
 ## Build 3 (2026-12-30)
 - Placeholder name "Spaceflight" and octahedron icon for the browser tab and iPhone Home Screen.
 
