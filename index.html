@@ -17,7 +17,11 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 h1{margin:0;font-weight:600;font-size:24px}
 p{margin:0;max-width:30em;line-height:1.4;padding:0 16px}
 button{font:inherit;color:inherit;background:none;border:1.5px solid #7f8cff;border-radius:999px;padding:9px 20px}
-#bar{position:fixed;top:8px;right:calc(8px + env(safe-area-inset-right));display:flex;gap:8px}
+#safe{position:fixed;visibility:hidden;height:env(safe-area-inset-top)}
+#result{font-size:17px;line-height:1.7}
+#result[hidden]{display:none}
+#result b{font-size:28px}
+#bar{position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));display:flex;gap:8px}
 #bar button{padding:5px 12px;font-size:13px;opacity:.75}
 #note{color:#ffd27a;font-size:13px}
 #slider{position:fixed;right:calc(18px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:60px;height:min(230px,62vh);touch-action:none}
@@ -29,18 +33,21 @@ button{font:inherit;color:inherit;background:none;border:1.5px solid #7f8cff;bor
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="safe"></div>
 <div id="bar" hidden><button id="center">Re-center</button><button id="pause">Pause</button></div>
 <div id="slider" hidden role="slider" aria-label="Speed"><div id="knob"></div></div>
 <div id="menu">
-  <h1>Spaceflight</h1>
-  <p>Hold your phone in landscape. <b>Turn it like a steering wheel</b> to steer. <b>Tip the top away</b> to dive, <b>toward you</b> to climb. Set your speed with the <b>thumb slider</b>.</p>
+  <h1 id="heading">Spaceflight</h1>
+  <p id="result" hidden></p>
+  <p id="how">Catch as many presents as you can in <b>90 seconds</b>. Bumps cost points. <b>Turn your phone like a steering wheel</b> to steer. <b>Tip the top away</b> to dive, <b>toward you</b> to climb. Set your speed with the <b>thumb slider</b>.</p>
   <button id="tilt">Start with tilt</button>
   <button id="touch">Start with touch</button>
   <button id="flip">Up/down: normal</button>
   <p id="note"></p>
 </div>
 <script>
-const BUILD = 7;
+const BUILD = 8;
+const ROUND = 90, PER_GIFT = 100, PER_BUMP = 25;
 const $ = id => document.getElementById(id);
 const cv = $('c'), g = cv.getContext('2d');
 let W, H, F;
@@ -104,7 +111,7 @@ function chime(){
   });
 }
 function capture(){
-  gifts++; cheer = 1.4; gift = null; giftWait = rnd(4,9);
+  gifts++; got.push(gift.parts.map(p => p[1])); cheer = 1.4; gift = null; giftWait = rnd(1.5,3);
   sparks = Array.from({length:60}, (_,i) => { const a = rnd(0,6.3), v = rnd(.3,1); return {x:Math.cos(a)*v, y:Math.sin(a)*v, c:PAPER[i%3][i%2]}; });
   chime();
   if(navigator.vibrate) navigator.vibrate([30,40,30]);
@@ -121,7 +128,7 @@ const FAR = 240, NEAR = 0.4, BOXX = 55, BOXY = 38, COUNT = 600;
 const VMAX = 216, VREV = 12, ZERO = 0.25;   // top speed, reverse speed, zero's height on the slider
 // ship orientation: right, up and forward unit vectors (no horizon, no limits)
 const me = {p:[0,0,0], r:[1,0,0], u:[0,1,0], f:[0,0,1], speed:14};
-let objs = [], stars = [], gift = null, giftWait = 3, gifts = 0, sparks = [], cheer = 0, target = 14, bounce = 0, shake = 0, safe = 0, hits = 0, dist = 0, running = false;
+let left = 90, got = [], objs = [], stars = [], gift = null, giftWait = 3, gifts = 0, sparks = [], cheer = 0, target = 14, bounce = 0, shake = 0, safe = 0, hits = 0, dist = 0, running = false;
 const rnd = (a,b) => a + Math.random()*(b-a);
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 const dot = (a,b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
@@ -162,7 +169,7 @@ function newObj(){
 }
 function reset(){
   hits = dist = bounce = shake = 0; safe = 1;
-  gift = null; giftWait = 3; gifts = 0; sparks = []; cheer = 0;
+  gift = null; giftWait = 2; gifts = 0; sparks = []; cheer = 0; left = ROUND; got = [];
   objs = Array.from({length:COUNT}, newObj);
   stars = Array.from({length:600}, () => ({d:unit([rnd(-1,1), rnd(-1,1), rnd(-1,1)]), s:rnd(.6,1.8)}));
 }
@@ -230,7 +237,25 @@ slider.addEventListener('lostpointercapture', () => thumb = null);
 let perms = null;
 if(window.claude?.use) window.claude.use('permissions').then(p => perms = p).catch(()=>{});
 
+function newRound(){
+  reset();
+  me.p = [0,0,0]; me.speed = 14; setKnob(ZERO + (1-ZERO)*Math.sqrt(14/VMAX));
+  $('heading').textContent = 'Spaceflight'; $('result').hidden = true; $('how').hidden = false;
+  $('tilt').textContent = 'Start with tilt'; $('touch').textContent = 'Start with touch';
+}
+function finish(){
+  running = false; left = 0; drag = null; steer = climb = 0;
+  const score = Math.max(0, gifts*PER_GIFT - hits*PER_BUMP);
+  $('heading').textContent = 'Time!';
+  $('result').innerHTML = `Presents ${gifts} × ${PER_GIFT} = ${gifts*PER_GIFT}<br>Bumps ${hits} × −${PER_BUMP} = −${hits*PER_BUMP}<br><b>Score ${score}</b>`;
+  $('result').hidden = false; $('how').hidden = true;
+  $('tilt').textContent = 'Play again with tilt'; $('touch').textContent = 'Play again with touch';
+  $('menu').hidden = false; $('bar').hidden = true; slider.hidden = true;
+  // a steering thumb shouldn't restart the game by accident
+  for(const id of ['tilt','touch']){ $(id).disabled = true; setTimeout(() => $(id).disabled = false, 1000); }
+}
 function begin(m){
+  if(left <= 0) newRound();
   try{ audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); }catch(e){}
   mode = m; neutral = null; steer = climb = 0; slider.hidden = false;
   $('menu').hidden = true; $('bar').hidden = false; $('note').textContent = '';
@@ -315,9 +340,10 @@ function step(dt){
     const a = was(gift.p), b = toCam(gift.p);
     gift.ay += 0.9*dt; gift.a = Math.min(1, gift.a + dt*2);
     if(swept(a, b, gift.r + 1.5)) capture();
-    else if(b[2] < -25 || Math.hypot(...b) > 330){ gift = null; giftWait = rnd(3,6); }
+    else if(b[2] < -25 || Math.hypot(...b) > 330){ gift = null; giftWait = rnd(1,2); }
   } else if((giftWait -= dt) <= 0 && !backing) gift = newGift();
   cheer = Math.max(0, cheer - dt);
+  if((left -= dt) <= 0) finish();
 }
 
 /* ---------- draw ---------- */
@@ -380,7 +406,7 @@ function draw(){
       g.strokeStyle = k.c; g.beginPath(); g.moveTo(x,y); g.lineTo(x - k.x*12, y - k.y*12); g.stroke();
     }
     g.fillStyle = '#fff'; g.font = '600 26px -apple-system,system-ui,sans-serif'; g.textAlign = 'center';
-    g.fillText('Got it!', W/2, H*0.3 - t*14);
+    g.fillText(`+${PER_GIFT}`, W/2, H*0.3 - t*14);
     g.textAlign = 'left'; g.globalAlpha = 1;
   }
 
@@ -392,9 +418,28 @@ function draw(){
     String(n).padStart(cells).split('').forEach((c,i) => g.fillText(c, x + i*8 + 4, y));
     g.textAlign = 'left';
   };
-  g.fillText('Distance', pad, 22); num(Math.round(dist), pad+56, 22, 7);
-  g.fillText('Hits', pad+126, 22); num(hits, pad+152, 22, 3);
-  g.fillText('Gifts', pad+192, 22); num(gifts, pad+224, 22, 3);
+  const top = $('safe').offsetHeight;
+  g.fillText('Bumps', pad, top+22); num(hits, pad+46, top+22, 3);
+
+  // time left, large and centered, each character in its own cell
+  const secs = Math.ceil(Math.max(0, left)), clock = `${secs/60|0}:${String(secs%60).padStart(2,'0')}`;
+  g.font = '600 28px -apple-system,system-ui,sans-serif'; g.textAlign = 'center';
+  g.fillStyle = secs <= 10 ? '#ff7a7a' : '#fff';
+  [...clock].forEach((c,i) => g.fillText(c, W/2 + (i - 1.5)*17, top+32));
+
+  // one little present per capture, in its own colors
+  const step = 22, per = Math.max(1, Math.floor((W - 2*pad)/step));
+  got.forEach(([box, ribbon], i) => {
+    const n = Math.min(per, got.length - (i/per|0)*per);
+    const x = W/2 - n*step/2 + (i%per)*step + 3, y = top + 46 + (i/per|0)*step;
+    g.lineWidth = 1.6;
+    g.strokeStyle = box; g.strokeRect(x, y+4, 16, 12);
+    g.strokeStyle = ribbon; g.beginPath();
+    g.moveTo(x+8, y+16); g.lineTo(x+8, y+4);
+    g.lineTo(x+3, y); g.lineTo(x+4, y+4); g.moveTo(x+8, y+4); g.lineTo(x+13, y); g.lineTo(x+12, y+4);
+    g.stroke();
+  });
+  g.textAlign = 'left'; g.fillStyle = '#dfe6ff'; g.font = '13px -apple-system,system-ui,sans-serif';
   const v = Math.round(me.speed);
   g.fillText(v < 0 ? 'Reverse' : 'Speed', pad, H-16); num(Math.abs(v), pad+56, H-16, 3);
   g.fillText(`build ${BUILD}`, pad+100, H-16);

@@ -1,5 +1,11 @@
 # Changes
 
+## Build 8 (2026-12-30)
+- 90-second rounds with a large countdown. Score: 100 per present, minus 25 per bump, shown at the end.
+- A small present icon appears at the top for each capture. Presents arrive more often.
+- Top readouts clear the iPhone notch; distance removed from the screen.
+- Removed the landscape instruction.
+
 ## Build 7 (2026-12-30)
 - Removed the "Turn your phone sideways" message.
 
