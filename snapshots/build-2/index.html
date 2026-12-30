@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Space Flight 2</title>
+<meta name="claude:search" content="A first-person space flying game for a phone held in landscape. Turn the phone like a steering wheel to go left and right, tip it to go up and down, and use a thumb slider for speed, dodging tumbling wireframe shapes. Touch and keyboard controls also work.">
+<style>
+html,body{margin:0;height:100%;background:#03040a;overflow:hidden;color:#dfe6ff;font:15px -apple-system,system-ui,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:12px env(safe-area-inset-right) 12px env(safe-area-inset-left);background:rgba(3,4,10,.72)}
+#menu[hidden],#bar[hidden]{display:none}
+h1{margin:0;font-weight:600;font-size:24px}
+p{margin:0;max-width:30em;line-height:1.4;padding:0 16px}
+button{font:inherit;color:inherit;background:none;border:1.5px solid #7f8cff;border-radius:999px;padding:9px 20px}
+#bar{position:fixed;top:8px;right:calc(8px + env(safe-area-inset-right));display:flex;gap:8px}
+#bar button{padding:5px 12px;font-size:13px;opacity:.75}
+#note{color:#ffd27a;font-size:13px}
+#slider{position:fixed;right:calc(18px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:60px;height:min(170px,48vh);touch-action:none}
+#slider[hidden]{display:none}
+#slider::before{content:"";position:absolute;left:28px;top:0;bottom:0;width:4px;border-radius:2px;background:#7f8cff66}
+#knob{position:absolute;left:8px;width:44px;height:28px;margin-bottom:-14px;border-radius:14px;border:1.5px solid #aab4ff;background:#1a2050cc;box-sizing:border-box}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="bar" hidden><button id="center">Re-center</button><button id="pause">Pause</button></div>
+<div id="slider" hidden role="slider" aria-label="Speed"><div id="knob"></div></div>
+<div id="menu">
+  <h1>Space Flight</h1>
+  <p>Hold your phone in landscape. <b>Turn it like a steering wheel</b> to steer. <b>Tip the top away</b> to dive, <b>toward you</b> to climb. Set your speed with the <b>thumb slider</b>.</p>
+  <button id="tilt">Start with tilt</button>
+  <button id="touch">Start with touch</button>
+  <button id="flip">Up/down: normal</button>
+  <p id="note"></p>
+</div>
+<script>
+const BUILD = 2;
+const $ = id => document.getElementById(id);
+const cv = $('c'), g = cv.getContext('2d');
+let W, H, F;
+function size(){
+  const d = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight; cv.width = W*d; cv.height = H*d; g.setTransform(d,0,0,d,0,0);
+  F = W * 0.62;
+}
+addEventListener('resize', size); size();
+
+/* ---------- shapes: vertices + edges ---------- */
+const P = (1+Math.sqrt(5))/2;
+function mesh(v){
+  const r = Math.max(...v.map(p => Math.hypot(...p)));
+  v = v.map(p => p.map(c => c/r));
+  const d = (a,b) => Math.hypot(a[0]-b[0], a[1]-b[1], a[2]-b[2]);
+  let min = 9; v.forEach((a,i) => v.forEach((b,j) => { if(i<j) min = Math.min(min, d(a,b)); }));
+  const e = []; v.forEach((a,i) => v.forEach((b,j) => { if(i<j && d(a,b) < min*1.05) e.push([i,j]); }));
+  return {v,e};
+}
+const cube=[], ico=[];
+for(const x of [-1,1]) for(const y of [-1,1]) for(const z of [-1,1]) cube.push([x,y,z]);
+for(const a of [-1,1]) for(const b of [-P,P]) ico.push([0,a,b],[a,b,0],[b,0,a]);
+const SHAPES = [
+  {m:mesh(cube), col:'#59e1ff'},
+  {m:mesh([[1,1,1],[-1,-1,1],[-1,1,-1],[1,-1,-1]]), col:'#ff6fb5'},
+  {m:mesh([[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]), col:'#ffd45c'},
+  {m:mesh(ico), col:'#7dff9a'}
+];
+
+/* ---------- world ---------- */
+const FAR = 150, NEAR = 0.4, BOXX = 50, BOXY = 34, COUNT = 220, VMIN = 4, VMAX = 36;
+// ship orientation: right, up and forward unit vectors (no horizon, no limits)
+const me = {p:[0,0,0], r:[1,0,0], u:[0,1,0], f:[0,0,1], speed:14};
+let objs = [], stars = [], target = 14, bounce = 0, shake = 0, safe = 0, hits = 0, dist = 0, running = false;
+const rnd = (a,b) => a + Math.random()*(b-a);
+const dot = (a,b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+const add = (a,b,k) => [a[0]+b[0]*k, a[1]+b[1]*k, a[2]+b[2]*k];
+const unit = a => { const l = Math.hypot(...a); return [a[0]/l, a[1]/l, a[2]/l]; };
+const toCam = p => { const d = add(p, me.p, -1); return [dot(d,me.r), dot(d,me.u), dot(d,me.f)]; };
+
+// turn the ship about its own axes
+function turn(yaw, pitch){
+  let f = unit(add(add(me.f, me.r, yaw), me.u, pitch));
+  let r = unit(add(me.r, f, -dot(me.r, f)));
+  let u = add(add(me.u, f, -dot(me.u, f)), r, -dot(me.u, r));
+  me.f = f; me.r = r; me.u = unit(u);
+}
+function place(o, near){
+  o.p = add(add(add(me.p, me.f, rnd(near, FAR)), me.r, rnd(-BOXX, BOXX)), me.u, rnd(-BOXY, BOXY));
+}
+function newObj(){
+  const k = SHAPES[Math.random()*SHAPES.length|0];
+  const o = {m:k.m, col:k.col, r:rnd(1,2.8), ax:rnd(0,6), ay:rnd(0,6), wx:rnd(-1.4,1.4), wy:rnd(-1.4,1.4),
+    v:[rnd(-1.2,1.2), rnd(-1.2,1.2), rnd(-1.2,1.2)], a:0};
+  place(o, 35);
+  return o;
+}
+function reset(){
+  hits = dist = bounce = shake = 0; safe = 1;
+  objs = Array.from({length:COUNT}, newObj);
+  stars = Array.from({length:600}, () => ({d:unit([rnd(-1,1), rnd(-1,1), rnd(-1,1)]), s:rnd(.6,1.8)}));
+}
+reset();
+
+/* ---------- input ---------- */
+let mode = 'touch', steer = 0, climb = 0, invert = false, up = null, neutral = null, gotEvent = false;
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const dead = (v,d) => Math.abs(v) < d ? 0 : v - Math.sign(v)*d;
+
+addEventListener('deviceorientation', e => {
+  if(e.beta == null || e.gamma == null) return;
+  gotEvent = true;
+  const b = e.beta*Math.PI/180, c = e.gamma*Math.PI/180;
+  // world "up" expressed in device axes
+  const x = -Math.cos(b)*Math.sin(c), y = Math.sin(b), z = Math.cos(b)*Math.cos(c);
+  const a = (screen.orientation && screen.orientation.angle != null) ? screen.orientation.angle : (window.orientation || 0);
+  const r = (a+360)%360;
+  up = r === 90 ? [-y, x, z] : r === 270 ? [y, -x, z] : r === 180 ? [-x, -y, z] : [x, y, z];
+});
+function readTilt(){
+  if(!up) return;
+  const roll = Math.asin(clamp(-up[0], -1, 1)) * 180/Math.PI;
+  const pitch = Math.atan2(up[2], up[1]) * 180/Math.PI;
+  if(neutral === null) neutral = pitch;
+  steer = clamp(dead(roll, 3)/32, -1, 1);
+  climb = clamp(dead(neutral - pitch, 4)/25, -1, 1) * (invert ? -1 : 1);
+}
+
+let drag = null;
+const release = () => { drag = null; if(mode==='touch') steer = climb = 0; };
+cv.addEventListener('pointerdown', e => { if(!drag) drag = {id:e.pointerId, x:e.clientX, y:e.clientY}; });
+const lift = e => { if(drag && e.pointerId === drag.id) release(); };
+addEventListener('pointerup', lift);
+addEventListener('pointercancel', lift);
+addEventListener('pointermove', e => {
+  if(mode !== 'touch' || !drag || e.pointerId !== drag.id) return;
+  steer = clamp((e.clientX-drag.x)/90, -1, 1);
+  climb = clamp((drag.y-e.clientY)/90, -1, 1) * (invert ? -1 : 1);
+});
+const keys = {};
+addEventListener('keydown', e => keys[e.key] = 1);
+addEventListener('keyup', e => { delete keys[e.key]; if(mode==='touch') steer = climb = 0; });
+
+/* speed slider: stays where you leave it */
+const slider = $('slider'), knob = $('knob');
+function setSpeed(v){
+  target = clamp(v, VMIN, VMAX);
+  knob.style.bottom = (target-VMIN)/(VMAX-VMIN)*100 + '%';
+  slider.setAttribute('aria-valuenow', Math.round(target));
+}
+setSpeed(14);
+let thumb = null;
+function slide(e){
+  const b = slider.getBoundingClientRect();
+  setSpeed(VMIN + (b.bottom - e.clientY)/b.height*(VMAX-VMIN));
+}
+slider.addEventListener('pointerdown', e => { thumb = e.pointerId; slider.setPointerCapture(thumb); slide(e); });
+slider.addEventListener('pointermove', e => { if(e.pointerId === thumb) slide(e); });
+slider.addEventListener('lostpointercapture', () => thumb = null);
+
+/* ---------- start / permissions ---------- */
+let perms = null;
+if(window.claude?.use) window.claude.use('permissions').then(p => perms = p).catch(()=>{});
+
+function begin(m){
+  mode = m; neutral = null; steer = climb = 0; slider.hidden = false;
+  $('menu').hidden = true; $('bar').hidden = false; $('note').textContent = '';
+  $('center').hidden = m !== 'tilt';
+  running = true;
+}
+function noTilt(msg){
+  running = false; $('menu').hidden = false; $('bar').hidden = true; slider.hidden = true;
+  $('note').textContent = msg || 'Tilt isn’t available here. In the Claude app it is blocked: open this page’s link in Safari instead. Touch works anywhere.';
+}
+$('tilt').onclick = async () => {
+  try{
+    const D = window.DeviceOrientationEvent;
+    if(!D) return noTilt();
+    if(perms?.state){
+      const s = await perms.state('motion');
+      const v = typeof s === 'string' ? s : s?.motion ?? s?.state;
+      if(v === 'unavailable') return noTilt();
+      if(v && v !== 'granted'){ await perms.request(['motion']); $('note').textContent = 'Tap “Start with tilt” again.'; return; }
+    }
+    if(D.requestPermission && await D.requestPermission() !== 'granted')
+      return noTilt('Motion access was not allowed. Reload the page to be asked again, or use touch.');
+    gotEvent = false; begin('tilt');
+    setTimeout(() => { if(mode==='tilt' && !gotEvent) noTilt(); }, 1200);
+  }catch(err){ noTilt(); }
+};
+$('touch').onclick = () => begin('touch');
+$('center').onclick = () => neutral = null;
+$('pause').onclick = () => {
+  running = false; $('menu').hidden = false; $('bar').hidden = true; slider.hidden = true;
+};
+$('flip').onclick = () => { invert = !invert; $('flip').textContent = 'Up/down: ' + (invert ? 'flipped' : 'normal'); };
+
+/* ---------- update ---------- */
+function step(dt){
+  if(mode === 'tilt') readTilt();
+  else {
+    if(keys.ArrowLeft) steer = -1; if(keys.ArrowRight) steer = 1;
+    if(keys.ArrowUp) climb = 1; if(keys.ArrowDown) climb = -1;
+  }
+  me.speed += (target - me.speed) * Math.min(1, dt*3);
+  turn(steer*1.15*dt, climb*0.95*dt);
+  let v = me.speed;
+  if(bounce > 0){ bounce -= dt; v = -24 * Math.max(0, bounce/0.8); if(bounce <= 0) me.speed = VMIN; }
+  me.p = add(me.p, me.f, v*dt);
+  dist += Math.max(0, v)*dt;
+  safe -= dt; shake = Math.max(0, shake - dt*2);
+
+  for(const o of objs){
+    o.p = add(o.p, o.v, dt); o.ax += o.wx*dt; o.ay += o.wy*dt; o.a = Math.min(1, o.a + dt);
+    const [x,y,z] = toCam(o.p);
+    if(z < -20 || z > FAR+30 || Math.abs(x) > BOXX*1.5 || Math.abs(y) > BOXY*1.6){ place(o, FAR*0.45); o.a = 0; continue; }
+    if(bounce <= 0 && safe <= 0 && Math.hypot(x,y,z) < o.r*0.8 + 0.7){
+      bounce = 0.8; safe = 1.6; shake = 1; hits++;
+      if(navigator.vibrate) navigator.vibrate(80);
+      // knock the object aside so it isn't hit again
+      o.v = add(add([0,0,0], me.r, x >= 0 ? 4 : -4), me.u, y >= 0 ? 4 : -4);
+      o.wx *= 2.5; o.wy *= 2.5;
+    }
+  }
+}
+
+/* ---------- draw ---------- */
+function draw(){
+  g.fillStyle = '#03040a'; g.fillRect(0,0,W,H);
+  g.save();
+  g.translate(W/2 + (Math.random()-.5)*shake*18, H/2 + (Math.random()-.5)*shake*18);
+  g.rotate(-steer*0.08);
+
+  g.fillStyle = '#9aa6d8';
+  for(const s of stars){
+    const z = dot(s.d, me.f);
+    if(z > 0.4) g.fillRect(dot(s.d, me.r)/z*F, -dot(s.d, me.u)/z*F, s.s, s.s);
+  }
+
+  const list = objs.map(o => { const [x,y,z] = toCam(o.p); return {o,x,y,z}; })
+    .filter(q => q.z > -q.o.r && q.z < FAR && Math.abs(q.x) < q.z + 6 && Math.abs(q.y) < q.z*0.7 + 6)
+    .sort((a,b) => b.z-a.z);
+
+  g.lineJoin = g.lineCap = 'round';
+  for(const {o,x,y,z} of list){
+    const ca = Math.cos(o.ax), sa = Math.sin(o.ax), cb = Math.cos(o.ay), sb = Math.sin(o.ay);
+    const pts = o.m.v.map(([px,py,pz]) => {
+      const y1 = py*ca - pz*sa, z1 = py*sa + pz*ca;
+      return [x + (px*cb + z1*sb)*o.r, y + y1*o.r, z + (-px*sb + z1*cb)*o.r];
+    });
+    g.globalAlpha = o.a * clamp((FAR - z)/60, 0, 1);
+    g.strokeStyle = o.col;
+    g.lineWidth = clamp(70/Math.max(z,1), 1, 3.5);
+    g.beginPath();
+    for(const [i,j] of o.m.e){
+      let a = pts[i], b = pts[j];
+      if(a[2] < NEAR && b[2] < NEAR) continue;
+      if(a[2] < NEAR || b[2] < NEAR){
+        const t = (NEAR - a[2])/(b[2] - a[2]);
+        const c = [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, NEAR];
+        if(a[2] < NEAR) a = c; else b = c;
+      }
+      g.moveTo(a[0]/a[2]*F, -a[1]/a[2]*F);
+      g.lineTo(b[0]/b[2]*F, -b[1]/b[2]*F);
+    }
+    g.stroke();
+  }
+  g.restore();
+  g.globalAlpha = 1;
+  if(bounce > 0){ g.strokeStyle = `rgba(255,90,90,${bounce})`; g.lineWidth = 14; g.strokeRect(0,0,W,H); }
+
+  const pad = 24 + (W > H ? 34 : 0);
+  g.fillStyle = '#dfe6ff'; g.font = '13px -apple-system,system-ui,sans-serif';
+  g.fillText(`Distance ${Math.round(dist)}   Hits ${hits}`, pad, 22);
+  g.fillText(`Speed ${Math.round(me.speed)}   ·   build ${BUILD}`, pad, H-16);
+  if(H > W && running){ g.textAlign='center'; g.fillText('Turn your phone sideways', W/2, H*0.8); g.textAlign='left'; }
+}
+
+let last = performance.now();
+function frame(t){
+  const dt = Math.min(0.05, (t-last)/1000); last = t;
+  if(running) step(dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
