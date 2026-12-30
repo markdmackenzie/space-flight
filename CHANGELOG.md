@@ -1,5 +1,8 @@
 # Changes
 
+## Build 13 (2026-12-30)
+- The 90-second clock starts when the first wave reaches you and pauses between waves. It dims while paused.
+
 ## Build 12 (2026-12-30)
 - Presents ride inside the waves, three to a wave, moving with them.
 - 3 to 4 second break between waves.

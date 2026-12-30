@@ -45,7 +45,7 @@ button{font:inherit;color:inherit;background:none;border:1.5px solid #7f8cff;bor
   <p id="note"></p>
 </div>
 <script>
-const BUILD = 12;
+const BUILD = 13;
 const ROUND = 90, PER_GIFT = 100, PER_BUMP = 25;
 const $ = id => document.getElementById(id);
 const cv = $('c'), g = cv.getContext('2d');
@@ -150,7 +150,7 @@ const PER_WAVE = 3;                       // presents in each wave
 // ship orientation: right, up and forward unit vectors (no horizon, no limits)
 const me = {p:[0,0,0], r:[1,0,0], u:[0,1,0], f:[0,0,1], speed:14};
 let left = 90, got = [], objs = [], waves = [], stars = [], presents = [], gifts = 0, sparks = [], cheer = 0, target = 14, bounce = 0, shake = 0, safe = 0, hits = 0, dist = 0, running = false;
-let spawnWait = START_WAIT, lastShape = -1, lastColor = -1;
+let timing = false, spawnWait = START_WAIT, lastShape = -1, lastColor = -1;
 const rnd = (a,b) => a + Math.random()*(b-a);
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 const dot = (a,b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
@@ -188,6 +188,13 @@ function addWave(d){
   presents.push(...mine);
   waves.push(w);
 }
+// are we inside a wave? measured along its path, so turning the ship makes no difference
+function inWave(){
+  return waves.some(w => {
+    const d = add(me.p, w.c, -1), along = dot(d, unit(w.v));
+    return Math.abs(along) < WAVE_DEPTH && Math.hypot(...add(d, unit(w.v), -along)) < 100;
+  });
+}
 // drop waves that are behind or far off, and keep two lined up ahead
 function tendWaves(){
   const before = waves.length;
@@ -208,7 +215,7 @@ function reset(){
   hits = dist = bounce = shake = 0; safe = 1;
   gifts = 0; sparks = []; cheer = 0; left = ROUND; got = [];
   objs = []; waves = [];
-  presents = []; spawnWait = START_WAIT;
+  presents = []; spawnWait = START_WAIT; timing = false;
   stars = Array.from({length:600}, () => ({d:unit([rnd(-1,1), rnd(-1,1), rnd(-1,1)]), s:rnd(.6,1.8)}));
 }
 reset();
@@ -374,7 +381,9 @@ function step(dt){
     capture(p); return false;
   });
   cheer = Math.max(0, cheer - dt);
-  if((left -= dt) <= 0) finish();
+  // the clock only runs while a wave is around you
+  timing = inWave();
+  if(timing && (left -= dt) <= 0) finish();
 }
 
 /* ---------- draw ---------- */
@@ -452,7 +461,9 @@ function draw(){
   const secs = Math.ceil(Math.max(0, left)), clock = `${secs/60|0}:${String(secs%60).padStart(2,'0')}`;
   g.font = '600 28px -apple-system,system-ui,sans-serif'; g.textAlign = 'center';
   g.fillStyle = secs <= 10 ? '#ff7a7a' : '#fff';
+  if(!timing) g.globalAlpha = 0.45;            // dimmed while the clock is paused
   [...clock].forEach((c,i) => g.fillText(c, W/2 + (i - 1.5)*17, top+32));
+  g.globalAlpha = 1;
 
   // one little present per capture, in its own colors
   const step = 22, per = Math.max(1, Math.floor((W - 2*pad)/step));
