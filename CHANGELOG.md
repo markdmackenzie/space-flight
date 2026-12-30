@@ -1,5 +1,8 @@
 # Changes
 
+## Build 9 (2026-12-30)
+- High score saved on the device and shown with the final score.
+
 ## Build 8 (2026-12-30)
 - 90-second rounds with a large countdown. Score: 100 per present, minus 25 per bump, shown at the end.
 - A small present icon appears at the top for each capture. Presents arrive more often.

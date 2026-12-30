@@ -46,7 +46,7 @@ button{font:inherit;color:inherit;background:none;border:1.5px solid #7f8cff;bor
   <p id="note"></p>
 </div>
 <script>
-const BUILD = 8;
+const BUILD = 9;
 const ROUND = 90, PER_GIFT = 100, PER_BUMP = 25;
 const $ = id => document.getElementById(id);
 const cv = $('c'), g = cv.getContext('2d');
@@ -243,11 +243,17 @@ function newRound(){
   $('heading').textContent = 'Spaceflight'; $('result').hidden = true; $('how').hidden = false;
   $('tilt').textContent = 'Start with tilt'; $('touch').textContent = 'Start with touch';
 }
+// high score, kept on this device
+const BEST_KEY = 'spaceflight.best';
+let best = 0;
+try{ best = Number(localStorage.getItem(BEST_KEY)) || 0; }catch(e){}
 function finish(){
   running = false; left = 0; drag = null; steer = climb = 0;
   const score = Math.max(0, gifts*PER_GIFT - hits*PER_BUMP);
+  const record = score > best;
+  if(record){ best = score; try{ localStorage.setItem(BEST_KEY, best); }catch(e){} }
   $('heading').textContent = 'Time!';
-  $('result').innerHTML = `Presents ${gifts} × ${PER_GIFT} = ${gifts*PER_GIFT}<br>Bumps ${hits} × −${PER_BUMP} = −${hits*PER_BUMP}<br><b>Score ${score}</b>`;
+  $('result').innerHTML = `Presents ${gifts} × ${PER_GIFT} = ${gifts*PER_GIFT}<br>Bumps ${hits} × −${PER_BUMP} = −${hits*PER_BUMP}<br><b>Score ${score}</b><br>${record ? 'New high score!' : 'High score ' + best}`;
   $('result').hidden = false; $('how').hidden = true;
   $('tilt').textContent = 'Play again with tilt'; $('touch').textContent = 'Play again with touch';
   $('menu').hidden = false; $('bar').hidden = true; slider.hidden = true;
