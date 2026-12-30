@@ -1,5 +1,8 @@
 # Changes
 
+## Build 14 (2026-12-30)
+- Attempted fix for the speed slider not responding after rotating the phone (not reproduced; needs a check on iPhone).
+
 ## Build 13 (2026-12-30)
 - The 90-second clock starts when the first wave reaches you and pauses between waves. It dims while paused.
 

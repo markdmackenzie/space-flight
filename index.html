@@ -45,7 +45,7 @@ button{font:inherit;color:inherit;background:none;border:1.5px solid #7f8cff;bor
   <p id="note"></p>
 </div>
 <script>
-const BUILD = 13;
+const BUILD = 14;
 const ROUND = 90, PER_GIFT = 100, PER_BUMP = 25;
 const $ = id => document.getElementById(id);
 const cv = $('c'), g = cv.getContext('2d');
@@ -276,6 +276,18 @@ function slide(e){
 slider.addEventListener('pointerdown', e => { thumb = e.pointerId; slider.setPointerCapture(thumb); slide(e); });
 slider.addEventListener('pointermove', e => { if(e.pointerId === thumb) slide(e); });
 slider.addEventListener('lostpointercapture', () => thumb = null);
+
+// iPhone can be left scrolled or with stale sizes after rotating, so touches miss what's drawn.
+// Forget any finger in progress, then reset the page now and again once it has settled.
+function relayout(){
+  thumb = null; drag = null; if(mode === 'touch') steer = climb = 0;
+  for(const ms of [0, 400, 1000]) setTimeout(() => {
+    window.scrollTo(0,0); size();
+    if(!slider.hidden){ slider.style.display = 'none'; void slider.offsetHeight; slider.style.display = ''; }
+  }, ms);
+}
+addEventListener('orientationchange', relayout);
+screen.orientation?.addEventListener?.('change', relayout);
 
 /* ---------- start / permissions ---------- */
 let perms = null;
