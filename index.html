@@ -45,7 +45,7 @@ button{font:inherit;color:inherit;background:none;border:1.5px solid #7f8cff;bor
   <p id="note"></p>
 </div>
 <script>
-const BUILD = 10;
+const BUILD = 11;
 const ROUND = 90, PER_GIFT = 100, PER_BUMP = 25;
 const $ = id => document.getElementById(id);
 const cv = $('c'), g = cv.getContext('2d');
@@ -144,6 +144,7 @@ function swept(a, b, rad){
 /* ---------- world ---------- */
 const FAR = 320, NEAR = 0.4;
 const VMAX = 216;
+const WAVE_SPEED = 20;                    // how fast waves sweep toward you, even when you are stopped
 const WAVE_DEPTH = 35, WAVE_GAP = 165;    // half-depth of a wave; distance between wave centers
 // ship orientation: right, up and forward unit vectors (no horizon, no limits)
 const me = {p:[0,0,0], r:[1,0,0], u:[0,1,0], f:[0,0,1], speed:14};
@@ -170,7 +171,7 @@ const another = (n, last) => (Math.max(last,0) + 1 + (Math.random()*(n-1)|0)) % 
 function addWave(d){
   lastShape = another(SHAPES.length, lastShape);
   lastColor = another(COLORS.length, lastColor);
-  const w = {c:add(me.p, me.f, d)};
+  const w = {c:add(me.p, me.f, d), v:add([0,0,0], me.f, -WAVE_SPEED)};   // aimed back at where you are now
   const uniform = Math.random() < 0.5, size = rnd(1.5, 2.3), count = Math.round(rnd(80, 140));
   for(let i=0;i<count;i++){
     // random point in a flattened ball around the center
@@ -178,7 +179,7 @@ function addWave(d){
     do { x = rnd(-1,1); y = rnd(-1,1); z = rnd(-1,1); } while(x*x + y*y + z*z > 1);
     objs.push({w, m:SHAPES[lastShape], col:COLORS[lastColor], r: uniform ? size : rnd(0.8, 3.6),
       p:add(add(add(w.c, me.r, x*75), me.u, y*50), me.f, z*WAVE_DEPTH),
-      ax:rnd(0,6), ay:rnd(0,6), wx:rnd(-1.4,1.4), wy:rnd(-1.4,1.4), v:[rnd(-1.2,1.2), rnd(-1.2,1.2), rnd(-1.2,1.2)], a:0});
+      ax:rnd(0,6), ay:rnd(0,6), wx:rnd(-1.4,1.4), wy:rnd(-1.4,1.4), v:add(w.v, [rnd(-1.2,1.2), rnd(-1.2,1.2), rnd(-1.2,1.2)], 1), a:0});
   }
   waves.push(w);
 }
@@ -339,6 +340,7 @@ function step(dt){
   // camera position before this frame's movement, for swept hit tests
   const was = p => { const d = add(p, before, -1); return [dot(d,me.r), dot(d,me.u), dot(d,me.f)]; };
 
+  for(const w of waves) w.c = add(w.c, w.v, dt);
   tendWaves();
   for(const o of objs){
     const a = was(o.p);
@@ -348,7 +350,7 @@ function step(dt){
       bounce = 0.8; safe = 1.6; shake = 1; hits++;
       if(navigator.vibrate) navigator.vibrate(80);
       // knock the object aside so it isn't hit again
-      o.v = add(add([0,0,0], me.r, x >= 0 ? 4 : -4), me.u, y >= 0 ? 4 : -4);
+      o.v = add(add(o.w.v, me.r, x >= 0 ? 4 : -4), me.u, y >= 0 ? 4 : -4);
       o.wx *= 2.5; o.wy *= 2.5;
     }
   }

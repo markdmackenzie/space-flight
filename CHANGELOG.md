@@ -1,5 +1,8 @@
 # Changes
 
+## Build 11 (2026-12-30)
+- Waves now sweep toward you, even when you are stopped.
+
 ## Build 10 (2026-12-30)
 - Shapes arrive in waves with space between. Each wave has one shape (cube, pyramid, spiky star, octahedron, icosahedron or tetrahedron) and one color, uniform or mixed sizes.
 - Three presents out at once.
