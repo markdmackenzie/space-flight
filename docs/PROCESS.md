@@ -1,6 +1,6 @@
 # How we work on Space Flight
 
-DRAFT for Mark to correct. Drawn from his Sky Clock, Koi Pond and MBTA working rules and saved notes.
+Drawn from his Sky Clock, Koi Pond and MBTA working rules and saved notes.
 
 ## The loop
 - Mark tests each build on his device and reports precise differences, often with screenshots.
@@ -8,10 +8,15 @@ DRAFT for Mark to correct. Drawn from his Sky Clock, Koi Pond and MBTA working r
 - Check the source before saying something is done or still open.
 - Keep replies short and direct, with concrete code references. They are read on a phone. No Director/Lingo analogies.
 
+## Requests
+- A request is built right away.
+- "For V1": park it in `V1.md`, items Mark definitely wants before release. Discuss if useful, but don't build.
+- "Wish list": add it to `WISHLIST.md`, ideas to revisit later. Some may move to V1, some may be shelved. Don't build.
+
 ## Builds and publishing
 - Every build gets a new number, shown where Mark can check it, and Claude states it in the reply.
-- Every build comes with a test link, in the private "Space Flight dev" artifact (to be created with build 3). Open it in Safari for tilt.
-- Publish to the repo (overwriting `index.html`) only when Mark asks.
+- Publish every build unless Mark says not to publish. He may hold several changes for one publish to save tokens.
+- To publish: overwrite `index.html` on `main` and update the private "Space Flight dev" artifact (to be created with build 3), then give Mark its link. Open it in Safari for tilt.
 - Record every published build in `CHANGELOG.md`, saying everything that went into it.
 - Syntax-check and load the page before handing over a build. Say what was not tested on a real device.
 
@@ -31,7 +36,3 @@ DRAFT for Mark to correct. Drawn from his Sky Clock, Koi Pond and MBTA working r
 
 ## Moving to a new chat
 - Claude writes or updates `HANDOFF.md` in the repo root and gives Mark a starter prompt.
-
-## Open questions for Mark
-1. Build each request right away, or queue requests until you say "go" (Sky Clock style)? Suggested: right away while this is a prototype.
-2. Do you want the to-do / wish list / V1 files yet? Suggested: just a wish list for now.
