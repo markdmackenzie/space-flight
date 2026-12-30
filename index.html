@@ -40,7 +40,7 @@ button{font:inherit;color:inherit;background:none;border:1.5px solid #7f8cff;bor
   <p id="note"></p>
 </div>
 <script>
-const BUILD = 4;
+const BUILD = 5;
 const $ = id => document.getElementById(id);
 const cv = $('c'), g = cv.getContext('2d');
 let W, H, F;
@@ -277,6 +277,14 @@ function step(dt){
       // ahead when flying forward, behind when backing up so they come into view
       if(backing) place(o, -65, -8); else place(o, FAR*0.7);
       o.a = 0; continue;
+    }
+    // Backing up: anything behind that is on course to reach us is moved away unseen.
+    if(backing && z < 1){
+      const closing = dot(o.v, me.f) - v;          // how fast it gains on us from behind
+      const t = closing > 0 ? Math.max(0, -z/closing) : 0;
+      if(Math.hypot(x + dot(o.v, me.r)*t, y + dot(o.v, me.u)*t) < o.r + 2){
+        place(o, -65, -8); o.a = 0; continue;
+      }
     }
     // no hits while backing up: you couldn't see them coming
     if(bounce <= 0 && safe <= 0 && !backing && swept(a, b, o.r*0.8 + 0.7)){

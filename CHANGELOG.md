@@ -1,5 +1,8 @@
 # Changes
 
+## Build 5 (2026-12-30)
+- Backing up: shapes that would run into you from behind never appear. Others can still come into view.
+
 ## Build 4 (2026-12-30)
 - Speed slider: stop sits a quarter of the way up; below it you back up (up to 12); top speed raised from 36 to 216, with finer control at low speeds.
 - Wrapped presents appear ahead now and then. Fly into one to capture it: burst, "Got it!", chime and a gift count.
