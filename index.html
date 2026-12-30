@@ -40,7 +40,7 @@ button{font:inherit;color:inherit;background:none;border:1.5px solid #7f8cff;bor
   <p id="note"></p>
 </div>
 <script>
-const BUILD = 6;
+const BUILD = 7;
 const $ = id => document.getElementById(id);
 const cv = $('c'), g = cv.getContext('2d');
 let W, H, F;
@@ -398,7 +398,6 @@ function draw(){
   const v = Math.round(me.speed);
   g.fillText(v < 0 ? 'Reverse' : 'Speed', pad, H-16); num(Math.abs(v), pad+56, H-16, 3);
   g.fillText(`build ${BUILD}`, pad+100, H-16);
-  if(H > W && running){ g.textAlign='center'; g.fillText('Turn your phone sideways', W/2, H*0.8); g.textAlign='left'; }
 }
 
 let last = performance.now();

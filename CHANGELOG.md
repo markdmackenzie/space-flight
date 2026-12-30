@@ -1,5 +1,8 @@
 # Changes
 
+## Build 7 (2026-12-30)
+- Removed the "Turn your phone sideways" message.
+
 ## Build 6 (2026-12-30)
 - All obstacles are the same light blue; presents use pink, gold and violet so they stand out.
 - Uneven crowding: dense thickets and wide open stretches.
