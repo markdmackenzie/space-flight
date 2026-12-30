@@ -1,5 +1,10 @@
 # Changes
 
+## Build 12 (2026-12-30)
+- Presents ride inside the waves, three to a wave, moving with them.
+- 3 to 4 second break between waves.
+- A round opens with 3 seconds of empty space; the first wave then approaches from far off.
+
 ## Build 11 (2026-12-30)
 - Waves now sweep toward you, even when you are stopped.
 

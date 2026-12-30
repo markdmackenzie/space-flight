@@ -45,7 +45,7 @@ button{font:inherit;color:inherit;background:none;border:1.5px solid #7f8cff;bor
   <p id="note"></p>
 </div>
 <script>
-const BUILD = 11;
+const BUILD = 12;
 const ROUND = 90, PER_GIFT = 100, PER_BUMP = 25;
 const $ = id => document.getElementById(id);
 const cv = $('c'), g = cv.getContext('2d');
@@ -112,12 +112,11 @@ const GIFT = (() => {
 })();
 const PAPER = [['#ff6fd0','#ffffff'], ['#ffb02e','#ffffff'], ['#c58bff','#ffe45c']];
 
-const GIFTS = 3;
-// a spot ahead, inside the view even when the phone is held upright
-function newGift(d = rnd(130,220)){
+// a present riding along inside wave w, near enough to its middle to reach even with the phone upright
+function newGift(w){
   const c = PAPER[Math.random()*PAPER.length|0];
-  return {m:{v:GIFT.v}, parts:[[GIFT.box, c[0]], [GIFT.rib, c[1]]], r:2.6, ax:0.4, ay:rnd(0,6), a:0, away:0,
-    p:add(add(add(me.p, me.f, d), me.r, rnd(-.3,.3)*d), me.u, rnd(-.22,.22)*d)};
+  return {w, m:{v:GIFT.v}, parts:[[GIFT.box, c[0]], [GIFT.rib, c[1]]], r:2.6, ax:0.4, ay:rnd(0,6), a:0,
+    p:add(add(add(w.c, me.r, rnd(-30,30)), me.u, rnd(-20,20)), me.f, rnd(-.8,.8)*WAVE_DEPTH)};
 }
 let audio = null;
 function chime(){
@@ -145,11 +144,13 @@ function swept(a, b, rad){
 const FAR = 320, NEAR = 0.4;
 const VMAX = 216;
 const WAVE_SPEED = 20;                    // how fast waves sweep toward you, even when you are stopped
-const WAVE_DEPTH = 35, WAVE_GAP = 165;    // half-depth of a wave; distance between wave centers
+const WAVE_DEPTH = 35;                    // half-depth of a wave
+const START_WAIT = 3, START_DIST = 200;   // seconds of empty space at the start; where a wave appears when none is ahead
+const PER_WAVE = 3;                       // presents in each wave
 // ship orientation: right, up and forward unit vectors (no horizon, no limits)
 const me = {p:[0,0,0], r:[1,0,0], u:[0,1,0], f:[0,0,1], speed:14};
 let left = 90, got = [], objs = [], waves = [], stars = [], presents = [], gifts = 0, sparks = [], cheer = 0, target = 14, bounce = 0, shake = 0, safe = 0, hits = 0, dist = 0, running = false;
-let lastShape = -1, lastColor = -1;
+let spawnWait = START_WAIT, lastShape = -1, lastColor = -1;
 const rnd = (a,b) => a + Math.random()*(b-a);
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 const dot = (a,b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
@@ -181,6 +182,10 @@ function addWave(d){
       p:add(add(add(w.c, me.r, x*75), me.u, y*50), me.f, z*WAVE_DEPTH),
       ax:rnd(0,6), ay:rnd(0,6), wx:rnd(-1.4,1.4), wy:rnd(-1.4,1.4), v:add(w.v, [rnd(-1.2,1.2), rnd(-1.2,1.2), rnd(-1.2,1.2)], 1), a:0});
   }
+  const mine = Array.from({length:PER_WAVE}, () => newGift(w));
+  // leave a little room around each present
+  objs = objs.filter(o => o.w !== w || mine.every(p => Math.hypot(...add(o.p, p.p, -1)) > o.r + 6));
+  presents.push(...mine);
   waves.push(w);
 }
 // drop waves that are behind or far off, and keep two lined up ahead
@@ -188,17 +193,22 @@ function tendWaves(){
   const before = waves.length;
   waves = waves.filter(w => { const c = toCam(w.c); return c[2] > -WAVE_DEPTH - 20 && Math.hypot(...c) < 560; });
   if(waves.length > 4) waves.splice(0, waves.length - 4);
-  if(waves.length !== before) objs = objs.filter(o => waves.includes(o.w));
+  if(waves.length !== before){
+    objs = objs.filter(o => waves.includes(o.w));
+    presents = presents.filter(p => waves.includes(p.w));
+  }
+  if(spawnWait > 0) return;
   const ahead = waves.map(w => toCam(w.c)).filter(c => c[2] > 0.6*Math.hypot(...c));
-  if(ahead.length < 2) addWave(ahead.length ? Math.max(...ahead.map(c => c[2])) + WAVE_GAP : 150);
+  // a 3-4 second break between waves, judged at your present speed
+  if(ahead.length < 2) addWave(ahead.length
+    ? Math.max(...ahead.map(c => c[2])) + 2*WAVE_DEPTH + rnd(3,4)*(WAVE_SPEED + me.speed) : START_DIST);
 }
 function reset(){
   Object.assign(me, {p:[0,0,0], r:[1,0,0], u:[0,1,0], f:[0,0,1], speed:14});
   hits = dist = bounce = shake = 0; safe = 1;
   gifts = 0; sparks = []; cheer = 0; left = ROUND; got = [];
   objs = []; waves = [];
-  addWave(95); addWave(95 + WAVE_GAP);
-  presents = [newGift(55), newGift(105), newGift(165)];
+  presents = []; spawnWait = START_WAIT;
   stars = Array.from({length:600}, () => ({d:unit([rnd(-1,1), rnd(-1,1), rnd(-1,1)]), s:rnd(.6,1.8)}));
 }
 reset();
@@ -340,6 +350,7 @@ function step(dt){
   // camera position before this frame's movement, for swept hit tests
   const was = p => { const d = add(p, before, -1); return [dot(d,me.r), dot(d,me.u), dot(d,me.f)]; };
 
+  spawnWait -= dt;
   for(const w of waves) w.c = add(w.c, w.v, dt);
   tendWaves();
   for(const o of objs){
@@ -355,13 +366,12 @@ function step(dt){
     }
   }
 
-  presents.forEach((p, i) => {
-    const a = was(p.p), b = toCam(p.p), [x,y,z] = b;
+  presents = presents.filter(p => {
+    const a = was(p.p);
+    p.p = add(p.p, p.w.v, dt);             // same speed as its wave
     p.ay += 0.9*dt; p.a = Math.min(1, p.a + dt*2);
-    if(swept(a, b, p.r + 1.5)){ capture(p); presents[i] = newGift(); return; }
-    // replace any that are passed, or have been out of view for a while, so there's always something to aim at
-    p.away = z > 0 && Math.abs(x) < z*0.8 + 4 && Math.abs(y) < z*H/W*0.8 + 4 && z < 330 ? 0 : p.away + dt;
-    if(z < -10 || p.away > 1.5) presents[i] = newGift();
+    if(!swept(a, toCam(p.p), p.r + 1.5)) return true;
+    capture(p); return false;
   });
   cheer = Math.max(0, cheer - dt);
   if((left -= dt) <= 0) finish();
@@ -391,7 +401,7 @@ function draw(){
       const y1 = py*ca - pz*sa, z1 = py*sa + pz*ca;
       return [x + (px*cb + z1*sb)*o.r, y + y1*o.r, z + (-px*sb + z1*cb)*o.r];
     });
-    g.globalAlpha = o.parts ? o.a : o.a * clamp((FAR - z)/100, 0, 1);
+    g.globalAlpha = o.a * clamp((FAR - z)/100, 0, 1);
     for(const [edges, col] of (o.parts || [[o.m.e, o.col]])){
     g.strokeStyle = col;
     g.lineWidth = o.parts ? clamp(140/Math.max(z,1), 1.8, 4.5) : clamp(70/Math.max(z,1), 1, 3.5);
