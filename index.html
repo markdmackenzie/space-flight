@@ -27,7 +27,6 @@ button{font:inherit;color:inherit;background:none;border:1.5px solid #7f8cff;bor
 #slider{position:fixed;right:calc(18px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:60px;height:min(230px,62vh);touch-action:none}
 #slider[hidden]{display:none}
 #slider::before{content:"";position:absolute;left:28px;top:0;bottom:0;width:4px;border-radius:2px;background:#7f8cff66}
-#slider::after{content:"";position:absolute;left:16px;width:28px;height:2px;bottom:25%;background:#dfe6ffaa}
 #knob{position:absolute;z-index:1;left:8px;width:44px;height:28px;margin-bottom:-14px;border-radius:14px;border:1.5px solid #aab4ff;background:#1a2050cc;box-sizing:border-box}
 </style>
 </head>
@@ -46,7 +45,7 @@ button{font:inherit;color:inherit;background:none;border:1.5px solid #7f8cff;bor
   <p id="note"></p>
 </div>
 <script>
-const BUILD = 9;
+const BUILD = 10;
 const ROUND = 90, PER_GIFT = 100, PER_BUMP = 25;
 const $ = id => document.getElementById(id);
 const cv = $('c'), g = cv.getContext('2d');
@@ -71,12 +70,29 @@ function mesh(v){
 const cube=[], ico=[];
 for(const x of [-1,1]) for(const y of [-1,1]) for(const z of [-1,1]) cube.push([x,y,z]);
 for(const a of [-1,1]) for(const b of [-P,P]) ico.push([0,a,b],[a,b,0],[b,0,a]);
+// spiky star: six tips on the axes, each joined to the four nearest corners of a small cube
+const star = (() => {
+  const k = 0.27, v = [], e = [];
+  for(const x of [-k,k]) for(const y of [-k,k]) for(const z of [-k,k]) v.push([x,y,z]);
+  for(let i=0;i<8;i++) for(const bit of [1,2,4]) if(!(i & bit)) e.push([i, i|bit]);
+  for(let axis=0;axis<3;axis++) for(const side of [-1,1]){
+    const tip = [0,0,0]; tip[axis] = side*1.25; v.push(tip);
+    for(let i=0;i<8;i++) if(Math.sign(v[i][axis]) === side) e.push([v.length-1, i]);
+  }
+  return {v,e};
+})();
+const pyramid = (() => {
+  const v = [[-.7,-.55,-.7],[.7,-.55,-.7],[.7,-.55,.7],[-.7,-.55,.7],[0,.85,0]];
+  return {v, e:[[0,1],[1,2],[2,3],[3,0],[0,4],[1,4],[2,4],[3,4]]};
+})();
 const SHAPES = [
-  {m:mesh(cube), col:'#8fd3ff'},
-  {m:mesh([[1,1,1],[-1,-1,1],[-1,1,-1],[1,-1,-1]]), col:'#8fd3ff'},
-  {m:mesh([[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]), col:'#8fd3ff'},
-  {m:mesh(ico), col:'#8fd3ff'}
+  mesh(cube), pyramid, star,
+  mesh([[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]),
+  mesh(ico),
+  mesh([[1,1,1],[-1,-1,1],[-1,1,-1],[1,-1,-1]])
 ];
+// wave colors; pink, gold and violet are left for the presents
+const COLORS = ['#8fd3ff', '#7dff9a', '#ff7a6b', '#3fe0d0', '#c9d4ee', '#b9f23f'];
 
 /* ---------- presents ---------- */
 const GIFT = (() => {
@@ -96,10 +112,12 @@ const GIFT = (() => {
 })();
 const PAPER = [['#ff6fd0','#ffffff'], ['#ffb02e','#ffffff'], ['#c58bff','#ffe45c']];
 
-function newGift(){
-  const c = PAPER[Math.random()*PAPER.length|0], d = rnd(130,190);
-  return {m:{v:GIFT.v}, parts:[[GIFT.box, c[0]], [GIFT.rib, c[1]]], r:2.6, ax:0.4, ay:rnd(0,6), a:0,
-    p:add(add(add(me.p, me.f, d), me.r, rnd(-.3,.3)*d), me.u, rnd(-.2,.2)*d)};
+const GIFTS = 3;
+// a spot ahead, inside the view even when the phone is held upright
+function newGift(d = rnd(130,220)){
+  const c = PAPER[Math.random()*PAPER.length|0];
+  return {m:{v:GIFT.v}, parts:[[GIFT.box, c[0]], [GIFT.rib, c[1]]], r:2.6, ax:0.4, ay:rnd(0,6), a:0, away:0,
+    p:add(add(add(me.p, me.f, d), me.r, rnd(-.3,.3)*d), me.u, rnd(-.22,.22)*d)};
 }
 let audio = null;
 function chime(){
@@ -110,8 +128,8 @@ function chime(){
     o.connect(a).connect(audio.destination); o.start(t); o.stop(t+0.45);
   });
 }
-function capture(){
-  gifts++; got.push(gift.parts.map(p => p[1])); cheer = 1.4; gift = null; giftWait = rnd(1.5,3);
+function capture(gift){
+  gifts++; got.push(gift.parts.map(p => p[1])); cheer = 1.4;
   sparks = Array.from({length:60}, (_,i) => { const a = rnd(0,6.3), v = rnd(.3,1); return {x:Math.cos(a)*v, y:Math.sin(a)*v, c:PAPER[i%3][i%2]}; });
   chime();
   if(navigator.vibrate) navigator.vibrate([30,40,30]);
@@ -124,11 +142,13 @@ function swept(a, b, rad){
 }
 
 /* ---------- world ---------- */
-const FAR = 240, NEAR = 0.4, BOXX = 55, BOXY = 38, COUNT = 600;
-const VMAX = 216, VREV = 12, ZERO = 0.25;   // top speed, reverse speed, zero's height on the slider
+const FAR = 320, NEAR = 0.4;
+const VMAX = 216;
+const WAVE_DEPTH = 35, WAVE_GAP = 165;    // half-depth of a wave; distance between wave centers
 // ship orientation: right, up and forward unit vectors (no horizon, no limits)
 const me = {p:[0,0,0], r:[1,0,0], u:[0,1,0], f:[0,0,1], speed:14};
-let left = 90, got = [], objs = [], stars = [], gift = null, giftWait = 3, gifts = 0, sparks = [], cheer = 0, target = 14, bounce = 0, shake = 0, safe = 0, hits = 0, dist = 0, running = false;
+let left = 90, got = [], objs = [], waves = [], stars = [], presents = [], gifts = 0, sparks = [], cheer = 0, target = 14, bounce = 0, shake = 0, safe = 0, hits = 0, dist = 0, running = false;
+let lastShape = -1, lastColor = -1;
 const rnd = (a,b) => a + Math.random()*(b-a);
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 const dot = (a,b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
@@ -143,34 +163,41 @@ function turn(yaw, pitch){
   let u = add(add(me.u, f, -dot(me.u, f)), r, -dot(me.u, r));
   me.f = f; me.r = r; me.u = unit(u);
 }
-// Crowding varies across space: smooth random noise, fixed in the world, so there are thickets and open water.
-const CLUMP = 110;                      // rough size of a thicket or clearing
-let seed = Math.random()*1000;
-const hash = (x,y,z) => { const h = Math.sin(x*127.1 + y*311.7 + z*74.7 + seed)*43758.5453; return h - Math.floor(h); };
-function crowding(p){
-  const q = p.map(c => c/CLUMP), i = q.map(Math.floor);
-  const [u,v,w] = q.map((c,k) => { const f = c - i[k]; return f*f*(3-2*f); });
-  const mix = (a,b,t) => a + (b-a)*t;
-  const at = (x,y,z) => hash(i[0]+x, i[1]+y, i[2]+z);
-  const n = mix(mix(mix(at(0,0,0),at(1,0,0),u), mix(at(0,1,0),at(1,1,0),u), v),
-                mix(mix(at(0,0,1),at(1,0,1),u), mix(at(0,1,1),at(1,1,1),u), v), w);
-  return clamp((n - 0.5)*7, 0, 1);
+// a different choice from last time
+const another = (n, last) => (Math.max(last,0) + 1 + (Math.random()*(n-1)|0)) % n;
+
+// one wave: a cloud of a single shape and color, centered d ahead
+function addWave(d){
+  lastShape = another(SHAPES.length, lastShape);
+  lastColor = another(COLORS.length, lastColor);
+  const w = {c:add(me.p, me.f, d)};
+  const uniform = Math.random() < 0.5, size = rnd(1.5, 2.3), count = Math.round(rnd(80, 140));
+  for(let i=0;i<count;i++){
+    // random point in a flattened ball around the center
+    let x, y, z;
+    do { x = rnd(-1,1); y = rnd(-1,1); z = rnd(-1,1); } while(x*x + y*y + z*z > 1);
+    objs.push({w, m:SHAPES[lastShape], col:COLORS[lastColor], r: uniform ? size : rnd(0.8, 3.6),
+      p:add(add(add(w.c, me.r, x*75), me.u, y*50), me.f, z*WAVE_DEPTH),
+      ax:rnd(0,6), ay:rnd(0,6), wx:rnd(-1.4,1.4), wy:rnd(-1.4,1.4), v:[rnd(-1.2,1.2), rnd(-1.2,1.2), rnd(-1.2,1.2)], a:0});
+  }
+  waves.push(w);
 }
-function place(o, near, far = FAR){
-  o.p = add(add(add(me.p, me.f, rnd(near, far)), me.r, rnd(-BOXX, BOXX)), me.u, rnd(-BOXY, BOXY));
-  o.off = Math.random() > 0.008 + 0.992*crowding(o.p);   // thinned out: not there
-}
-function newObj(){
-  const k = SHAPES[Math.random()*SHAPES.length|0];
-  const o = {m:k.m, col:k.col, r:rnd(1,2.8), ax:rnd(0,6), ay:rnd(0,6), wx:rnd(-1.4,1.4), wy:rnd(-1.4,1.4),
-    v:[rnd(-1.2,1.2), rnd(-1.2,1.2), rnd(-1.2,1.2)], a:0};
-  place(o, 35);
-  return o;
+// drop waves that are behind or far off, and keep two lined up ahead
+function tendWaves(){
+  const before = waves.length;
+  waves = waves.filter(w => { const c = toCam(w.c); return c[2] > -WAVE_DEPTH - 20 && Math.hypot(...c) < 560; });
+  if(waves.length > 4) waves.splice(0, waves.length - 4);
+  if(waves.length !== before) objs = objs.filter(o => waves.includes(o.w));
+  const ahead = waves.map(w => toCam(w.c)).filter(c => c[2] > 0.6*Math.hypot(...c));
+  if(ahead.length < 2) addWave(ahead.length ? Math.max(...ahead.map(c => c[2])) + WAVE_GAP : 150);
 }
 function reset(){
+  Object.assign(me, {p:[0,0,0], r:[1,0,0], u:[0,1,0], f:[0,0,1], speed:14});
   hits = dist = bounce = shake = 0; safe = 1;
-  gift = null; giftWait = 2; gifts = 0; sparks = []; cheer = 0; left = ROUND; got = [];
-  objs = Array.from({length:COUNT}, newObj);
+  gifts = 0; sparks = []; cheer = 0; left = ROUND; got = [];
+  objs = []; waves = [];
+  addWave(95); addWave(95 + WAVE_GAP);
+  presents = [newGift(55), newGift(105), newGift(165)];
   stars = Array.from({length:600}, () => ({d:unit([rnd(-1,1), rnd(-1,1), rnd(-1,1)]), s:rnd(.6,1.8)}));
 }
 reset();
@@ -215,15 +242,14 @@ addEventListener('keyup', e => { delete keys[e.key]; if(mode==='touch') steer = 
 
 /* speed slider: stays where you leave it */
 const slider = $('slider'), knob = $('knob');
-function setKnob(t){          // t: 0 bottom, 1 top
+function setKnob(t){          // t: 0 (stopped) at the bottom, 1 (top speed) at the top
   t = clamp(t, 0, 1);
-  if(Math.abs(t - ZERO) < 0.035) t = ZERO;   // easy to find stop
-  const f = (t - ZERO)/(1 - ZERO);
-  target = t >= ZERO ? VMAX*f*f : -VREV*(ZERO - t)/ZERO;
+  target = VMAX*t*t;          // squared for fine control at low speeds
   knob.style.bottom = t*100 + '%';
   slider.setAttribute('aria-valuenow', Math.round(target));
 }
-setKnob(ZERO + (1-ZERO)*Math.sqrt(14/VMAX));
+const START_T = Math.sqrt(14/VMAX);
+setKnob(START_T);
 let thumb = null;
 function slide(e){
   const b = slider.getBoundingClientRect();
@@ -239,7 +265,7 @@ if(window.claude?.use) window.claude.use('permissions').then(p => perms = p).cat
 
 function newRound(){
   reset();
-  me.p = [0,0,0]; me.speed = 14; setKnob(ZERO + (1-ZERO)*Math.sqrt(14/VMAX));
+  setKnob(START_T);
   $('heading').textContent = 'Spaceflight'; $('result').hidden = true; $('how').hidden = false;
   $('tilt').textContent = 'Start with tilt'; $('touch').textContent = 'Start with touch';
 }
@@ -312,28 +338,13 @@ function step(dt){
   safe -= dt; shake = Math.max(0, shake - dt*2);
   // camera position before this frame's movement, for swept hit tests
   const was = p => { const d = add(p, before, -1); return [dot(d,me.r), dot(d,me.u), dot(d,me.f)]; };
-  const backing = me.speed < -0.5;
 
+  tendWaves();
   for(const o of objs){
     const a = was(o.p);
-    o.p = add(o.p, o.v, dt); o.ax += o.wx*dt; o.ay += o.wy*dt; o.a = Math.min(1, o.a + dt*3);
-    const b = toCam(o.p), [x,y,z] = b;
-    if(z < (backing ? -70 : -20) || z > FAR+30 || Math.abs(x) > BOXX*1.5 || Math.abs(y) > BOXY*1.6){
-      // ahead when flying forward, behind when backing up so they come into view
-      if(backing) place(o, -65, -8); else place(o, FAR*0.7);
-      o.a = 0; continue;
-    }
-    // Backing up: anything behind that is on course to reach us is moved away unseen.
-    if(backing && z < 1){
-      const closing = dot(o.v, me.f) - v;          // how fast it gains on us from behind
-      const t = closing > 0 ? Math.max(0, -z/closing) : 0;
-      if(Math.hypot(x + dot(o.v, me.r)*t, y + dot(o.v, me.u)*t) < o.r + 2){
-        place(o, -65, -8); o.a = 0; continue;
-      }
-    }
-    if(o.off) continue;
-    // no hits while backing up: you couldn't see them coming
-    if(bounce <= 0 && safe <= 0 && !backing && swept(a, b, o.r*0.8 + 0.7)){
+    o.p = add(o.p, o.v, dt); o.ax += o.wx*dt; o.ay += o.wy*dt; o.a = Math.min(1, o.a + dt*2);
+    const b = toCam(o.p), [x,y] = b;
+    if(bounce <= 0 && safe <= 0 && swept(a, b, o.r*0.8 + 0.7)){
       bounce = 0.8; safe = 1.6; shake = 1; hits++;
       if(navigator.vibrate) navigator.vibrate(80);
       // knock the object aside so it isn't hit again
@@ -342,12 +353,14 @@ function step(dt){
     }
   }
 
-  if(gift){
-    const a = was(gift.p), b = toCam(gift.p);
-    gift.ay += 0.9*dt; gift.a = Math.min(1, gift.a + dt*2);
-    if(swept(a, b, gift.r + 1.5)) capture();
-    else if(b[2] < -25 || Math.hypot(...b) > 330){ gift = null; giftWait = rnd(1,2); }
-  } else if((giftWait -= dt) <= 0 && !backing) gift = newGift();
+  presents.forEach((p, i) => {
+    const a = was(p.p), b = toCam(p.p), [x,y,z] = b;
+    p.ay += 0.9*dt; p.a = Math.min(1, p.a + dt*2);
+    if(swept(a, b, p.r + 1.5)){ capture(p); presents[i] = newGift(); return; }
+    // replace any that are passed, or have been out of view for a while, so there's always something to aim at
+    p.away = z > 0 && Math.abs(x) < z*0.8 + 4 && Math.abs(y) < z*H/W*0.8 + 4 && z < 330 ? 0 : p.away + dt;
+    if(z < -10 || p.away > 1.5) presents[i] = newGift();
+  });
   cheer = Math.max(0, cheer - dt);
   if((left -= dt) <= 0) finish();
 }
@@ -365,13 +378,9 @@ function draw(){
     if(z > 0.4) g.fillRect(dot(s.d, me.r)/z*F, -dot(s.d, me.u)/z*F, s.s, s.s);
   }
 
-  const list = objs.filter(o => !o.off).map(o => { const [x,y,z] = toCam(o.p); return {o,x,y,z}; })
-    .filter(q => q.z > -q.o.r && q.z < FAR && Math.abs(q.x) < q.z + 6 && Math.abs(q.y) < q.z*0.7 + 6)
+  const list = [...objs, ...presents].map(o => { const [x,y,z] = toCam(o.p); return {o,x,y,z}; })
+    .filter(q => q.z > -q.o.r && q.z < FAR && Math.abs(q.x) < q.z + 6 && Math.abs(q.y) < q.z*Math.max(0.7, H/W) + 6)
     .sort((a,b) => b.z-a.z);
-  if(gift){
-    const [x,y,z] = toCam(gift.p);
-    if(z > -gift.r){ list.push({o:gift,x,y,z}); list.sort((a,b) => b.z-a.z); }
-  }
 
   g.lineJoin = g.lineCap = 'round';
   for(const {o,x,y,z} of list){
@@ -380,7 +389,7 @@ function draw(){
       const y1 = py*ca - pz*sa, z1 = py*sa + pz*ca;
       return [x + (px*cb + z1*sb)*o.r, y + y1*o.r, z + (-px*sb + z1*cb)*o.r];
     });
-    g.globalAlpha = o.parts ? o.a : o.a * clamp((FAR - z)/80, 0, 1);
+    g.globalAlpha = o.parts ? o.a : o.a * clamp((FAR - z)/100, 0, 1);
     for(const [edges, col] of (o.parts || [[o.m.e, o.col]])){
     g.strokeStyle = col;
     g.lineWidth = o.parts ? clamp(140/Math.max(z,1), 1.8, 4.5) : clamp(70/Math.max(z,1), 1, 3.5);

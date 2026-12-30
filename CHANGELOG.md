@@ -1,5 +1,10 @@
 # Changes
 
+## Build 10 (2026-12-30)
+- Shapes arrive in waves with space between. Each wave has one shape (cube, pyramid, spiky star, octahedron, icosahedron or tetrahedron) and one color, uniform or mixed sizes.
+- Three presents out at once.
+- Speed slider runs from stop to top speed: no reverse, no notch.
+
 ## Build 9 (2026-12-30)
 - High score saved on the device and shown with the final score.
 
