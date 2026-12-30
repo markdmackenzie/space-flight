@@ -45,7 +45,7 @@ button{font:inherit;color:inherit;background:none;border:1.5px solid #7f8cff;bor
   <p id="note"></p>
 </div>
 <script>
-const BUILD = 14;
+const BUILD = 15;
 const ROUND = 90, PER_GIFT = 100, PER_BUMP = 25;
 const $ = id => document.getElementById(id);
 const cv = $('c'), g = cv.getContext('2d');
@@ -112,11 +112,21 @@ const GIFT = (() => {
 })();
 const PAPER = [['#ff6fd0','#ffffff'], ['#ffb02e','#ffffff'], ['#c58bff','#ffe45c']];
 
-// a present riding along inside wave w, near enough to its middle to reach even with the phone upright
-function newGift(w){
-  const c = PAPER[Math.random()*PAPER.length|0];
-  return {w, m:{v:GIFT.v}, parts:[[GIFT.box, c[0]], [GIFT.rib, c[1]]], r:2.6, ax:0.4, ay:rnd(0,6), a:0,
-    p:add(add(add(w.c, me.r, rnd(-30,30)), me.u, rnd(-20,20)), me.f, rnd(-.8,.8)*WAVE_DEPTH)};
+// Three presents strung through wave w, front to back, each a short hop from the one before,
+// so a good pilot can take all of them in one pass.
+function newGifts(w){
+  let x = rnd(-9,9), y = rnd(-6,6);
+  return [-.8, 0, .8].map((depth, i) => {
+    if(i){ const a = rnd(0, 6.3), hop = rnd(9,13); x += Math.cos(a)*hop; y += Math.sin(a)*hop*.8; }
+    const c = PAPER[Math.random()*PAPER.length|0];
+    return {w, m:{v:GIFT.v}, parts:[[GIFT.box, c[0]], [GIFT.rib, c[1]]], r:2.6, ax:0.4, ay:rnd(0,6), a:0,
+      p:add(add(add(w.c, me.r, x), me.u, y), me.f, depth*WAVE_DEPTH)};
+  });
+}
+// how far point p is from the straight line between a and b
+function fromPath(p, a, b){
+  const d = add(b, a, -1), t = clamp(dot(add(p, a, -1), d)/dot(d,d), 0, 1);
+  return Math.hypot(...add(p, add(a, d, t), -1));
 }
 let audio = null;
 function chime(){
@@ -144,13 +154,13 @@ function swept(a, b, rad){
 const FAR = 320, NEAR = 0.4;
 const VMAX = 216;
 const WAVE_SPEED = 20;                    // how fast waves sweep toward you, even when you are stopped
-const WAVE_DEPTH = 35;                    // half-depth of a wave
+const WAVE_DEPTH = 55;                    // half-depth of a wave
+const REACH = 560;                        // waves farther than this are dropped
 const START_WAIT = 3, START_DIST = 200;   // seconds of empty space at the start; where a wave appears when none is ahead
-const PER_WAVE = 3;                       // presents in each wave
 // ship orientation: right, up and forward unit vectors (no horizon, no limits)
 const me = {p:[0,0,0], r:[1,0,0], u:[0,1,0], f:[0,0,1], speed:14};
 let left = 90, got = [], objs = [], waves = [], stars = [], presents = [], gifts = 0, sparks = [], cheer = 0, target = 14, bounce = 0, shake = 0, safe = 0, hits = 0, dist = 0, running = false;
-let timing = false, spawnWait = START_WAIT, lastShape = -1, lastColor = -1;
+let pause = 3.5, timing = false, spawnWait = START_WAIT, lastShape = -1, lastColor = -1;
 const rnd = (a,b) => a + Math.random()*(b-a);
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 const dot = (a,b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
@@ -173,7 +183,7 @@ function addWave(d){
   lastShape = another(SHAPES.length, lastShape);
   lastColor = another(COLORS.length, lastColor);
   const w = {c:add(me.p, me.f, d), v:add([0,0,0], me.f, -WAVE_SPEED)};   // aimed back at where you are now
-  const uniform = Math.random() < 0.5, size = rnd(1.5, 2.3), count = Math.round(rnd(80, 140));
+  const uniform = Math.random() < 0.5, size = rnd(1.5, 2.3), count = Math.round(rnd(120, 200));
   for(let i=0;i<count;i++){
     // random point in a flattened ball around the center
     let x, y, z;
@@ -182,9 +192,10 @@ function addWave(d){
       p:add(add(add(w.c, me.r, x*75), me.u, y*50), me.f, z*WAVE_DEPTH),
       ax:rnd(0,6), ay:rnd(0,6), wx:rnd(-1.4,1.4), wy:rnd(-1.4,1.4), v:add(w.v, [rnd(-1.2,1.2), rnd(-1.2,1.2), rnd(-1.2,1.2)], 1), a:0});
   }
-  const mine = Array.from({length:PER_WAVE}, () => newGift(w));
-  // leave a little room around each present
-  objs = objs.filter(o => o.w !== w || mine.every(p => Math.hypot(...add(o.p, p.p, -1)) > o.r + 6));
+  const mine = newGifts(w);
+  // clear a lane from the front of the wave through all three
+  const lane = [add(mine[0].p, me.f, -30), ...mine.map(p => p.p)];
+  objs = objs.filter(o => o.w !== w || lane.slice(1).every((b,i) => fromPath(o.p, lane[i], b) > o.r + 5));
   presents.push(...mine);
   waves.push(w);
 }
@@ -198,7 +209,7 @@ function inWave(){
 // drop waves that are behind or far off, and keep two lined up ahead
 function tendWaves(){
   const before = waves.length;
-  waves = waves.filter(w => { const c = toCam(w.c); return c[2] > -WAVE_DEPTH - 20 && Math.hypot(...c) < 560; });
+  waves = waves.filter(w => { const c = toCam(w.c); return c[2] > -WAVE_DEPTH - 20 && Math.hypot(...c) < REACH; });
   if(waves.length > 4) waves.splice(0, waves.length - 4);
   if(waves.length !== before){
     objs = objs.filter(o => waves.includes(o.w));
@@ -207,8 +218,12 @@ function tendWaves(){
   if(spawnWait > 0) return;
   const ahead = waves.map(w => toCam(w.c)).filter(c => c[2] > 0.6*Math.hypot(...c));
   // a 3-4 second break between waves, judged at your present speed
-  if(ahead.length < 2) addWave(ahead.length
-    ? Math.max(...ahead.map(c => c[2])) + 2*WAVE_DEPTH + rnd(3,4)*(WAVE_SPEED + me.speed) : START_DIST);
+  if(ahead.length < 2){
+    const d = ahead.length
+      ? Math.max(...ahead.map(c => c[2])) + 2*WAVE_DEPTH + pause*(WAVE_SPEED + me.speed) : START_DIST;
+    // wait until there is room: a wave placed beyond REACH would be dropped straight away
+    if(d < REACH - 20){ addWave(d); pause = rnd(3,4); }
+  }
 }
 function reset(){
   Object.assign(me, {p:[0,0,0], r:[1,0,0], u:[0,1,0], f:[0,0,1], speed:14});

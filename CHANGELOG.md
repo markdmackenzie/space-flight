@@ -1,5 +1,10 @@
 # Changes
 
+## Build 15 (2026-12-30)
+- The three presents are strung front to back through each wave with a clear lane, so all three can be taken in one pass.
+- Waves are deeper (longer to fly through), with more shapes to match.
+- Fixed: at higher speeds the next wave was rebuilt every frame and never stayed.
+
 ## Build 14 (2026-12-30)
 - Attempted fix for the speed slider not responding after rotating the phone (not reproduced; needs a check on iPhone).
 
