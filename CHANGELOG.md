@@ -1,5 +1,8 @@
 # Changes
 
+## Build 24 (2026-12-30)
+- Removed the Re-center button. Pause and Resume sets the neutral phone position again.
+
 ## Build 23 (2026-12-30)
 - Opening screen is just "Space Flight", one line of text and Start.
 - Nothing across the top during play except the Re-center and Pause buttons. Speed, build, presents and bumps are along the bottom.

@@ -37,7 +37,7 @@ button{font:inherit;color:inherit;background:none;border:1.5px solid #7f8cff;bor
 <canvas id="c"></canvas>
 <div id="update" hidden role="dialog" aria-live="polite"><p id="updateText"></p><button id="ok">OK</button><button id="later">Later</button></div>
 <div id="safe"></div>
-<div id="bar" hidden><button id="center">Re-center</button><button id="pause">Pause</button></div>
+<div id="bar" hidden><button id="pause">Pause</button></div>
 <div id="slider" hidden role="slider" aria-label="Speed"><div id="knob"></div></div>
 <div id="menu">
   <h1 id="heading">Space Flight</h1>
@@ -47,7 +47,7 @@ button{font:inherit;color:inherit;background:none;border:1.5px solid #7f8cff;bor
   <p id="note"></p>
 </div>
 <script>
-const BUILD = 23;
+const BUILD = 24;
 const PER_GIFT = 100, PER_BUMP = 25;
 const $ = id => document.getElementById(id);
 const cv = $('c'), g = cv.getContext('2d');
@@ -363,7 +363,6 @@ function begin(m){
   try{ audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); }catch(e){}
   mode = m; neutral = null; steer = climb = 0;
   $('menu').hidden = true; $('bar').hidden = false; $('note').textContent = '';
-  $('center').hidden = m !== 'tilt';
   running = true;
 }
 function noTilt(msg){
@@ -386,7 +385,6 @@ $('tilt').onclick = async () => {
     setTimeout(() => { if(mode==='tilt' && !gotEvent) noTilt(); }, 1200);
   }catch(err){ noTilt(); }
 };
-$('center').onclick = () => neutral = null;
 $('pause').onclick = () => {
   running = false; $('menu').hidden = false; $('bar').hidden = true; slider.hidden = true;
   $('tilt').textContent = 'Resume';
