@@ -1,5 +1,8 @@
 # Changes
 
+## Build 19 (2026-12-30)
+- The app checks for a newer build, asks "Update ready", updates on OK and then confirms the build number.
+
 ## Build 18 (2026-12-30)
 - Up and down: tilt now sets the nose angle (up to 35 degrees) and returning the phone levels you out. Left and right unchanged.
 

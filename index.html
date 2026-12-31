@@ -24,6 +24,9 @@ button{font:inherit;color:inherit;background:none;border:1.5px solid #7f8cff;bor
 #bar{position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));display:flex;gap:8px}
 #bar button{padding:5px 12px;font-size:13px;opacity:.75}
 #note{color:#ffd27a;font-size:13px}
+#update{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;background:rgba(3,4,10,.92)}
+#update[hidden],#later[hidden]{display:none}
+#update p{font-size:19px}
 #slider{position:fixed;right:calc(18px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:60px;height:min(230px,62vh);touch-action:none}
 #slider[hidden]{display:none}
 #slider::before{content:"";position:absolute;left:28px;top:0;bottom:0;width:4px;border-radius:2px;background:#7f8cff66}
@@ -32,6 +35,7 @@ button{font:inherit;color:inherit;background:none;border:1.5px solid #7f8cff;bor
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="update" hidden role="dialog" aria-live="polite"><p id="updateText"></p><button id="ok">OK</button><button id="later">Later</button></div>
 <div id="safe"></div>
 <div id="bar" hidden><button id="center">Re-center</button><button id="pause">Pause</button></div>
 <div id="slider" hidden role="slider" aria-label="Speed"><div id="knob"></div></div>
@@ -45,7 +49,7 @@ button{font:inherit;color:inherit;background:none;border:1.5px solid #7f8cff;bor
   <p id="note"></p>
 </div>
 <script>
-const BUILD = 18;
+const BUILD = 19;
 const ROUND = 90, PER_GIFT = 100, PER_BUMP = 25;
 const $ = id => document.getElementById(id);
 const cv = $('c'), g = cv.getContext('2d');
@@ -541,6 +545,41 @@ function draw(){
 }
 
 let last = performance.now();
+/* ---------- updates ---------- */
+// Ask the server which build it has: at launch, on coming back to the app, and each minute on the menu.
+let newBuild = 0;
+function tell(text, later){
+  $('updateText').textContent = text; $('later').hidden = !later; $('update').hidden = false;
+}
+async function checkForUpdate(){
+  if(!location.protocol.startsWith('http') || !$('update').hidden) return;
+  try{
+    const res = await fetch(location.pathname + '?t=' + Date.now(), {cache:'no-store'});
+    const m = res.ok && (await res.text()).match(/const BUILD = (\d+);/);
+    if(!m || +m[1] <= BUILD) return;
+    newBuild = +m[1];
+    if(running) $('pause').onclick();
+    tell(`Update ready: build ${newBuild}`, true);
+  }catch(e){}   // offline: try again next time
+}
+$('later').onclick = () => $('update').hidden = true;
+$('ok').onclick = async () => {
+  if(!newBuild){ $('update').hidden = true; return; }
+  $('ok').disabled = true;
+  // refresh the saved copy the Home Screen icon opens, then load the new build
+  try{ await fetch(location.pathname, {cache:'reload'}); }catch(e){}
+  location.replace(location.pathname + '?b=' + newBuild);
+};
+try{
+  const had = Number(localStorage.getItem('spaceflight.build')) || 0;
+  localStorage.setItem('spaceflight.build', BUILD);
+  if((had && had < BUILD) || +new URLSearchParams(location.search).get('b') === BUILD && had !== BUILD)
+    tell(`Update complete: build ${BUILD}`, false);
+}catch(e){}
+document.addEventListener('visibilitychange', () => { if(!document.hidden) checkForUpdate(); });
+setInterval(() => { if(!running && !document.hidden) checkForUpdate(); }, 60000);
+checkForUpdate();
+
 function frame(t){
   const dt = Math.min(0.05, (t-last)/1000); last = t;
   if(running) step(dt);
