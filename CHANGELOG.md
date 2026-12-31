@@ -1,5 +1,11 @@
 # Changes
 
+## Build 21 (2026-12-30)
+- Ten waves of about 18 seconds, each faster and more crowded: from a few large shapes to hundreds of small ones.
+- Eight presents in every wave. Six seconds of rest between waves; each wave approaches from the vanishing point.
+- Speed is automatic and the speed slider is hidden.
+- The 90-second clock is replaced by "Wave N of 10"; the game ends after wave 10.
+
 ## Build 20 (2026-12-30)
 - Removed the "Start with touch" button. Play is by tilt.
 
