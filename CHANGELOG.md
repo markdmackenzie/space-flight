@@ -1,5 +1,8 @@
 # Changes
 
+## Build 18 (2026-12-30)
+- Up and down: tilt now sets the nose angle (up to 35 degrees) and returning the phone levels you out. Left and right unchanged.
+
 ## Build 17 (2026-12-30)
 - Fixed: a wave could vanish while you were in it, after turning.
 
