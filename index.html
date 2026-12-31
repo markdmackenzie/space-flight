@@ -45,7 +45,7 @@ button{font:inherit;color:inherit;background:none;border:1.5px solid #7f8cff;bor
   <p id="note"></p>
 </div>
 <script>
-const BUILD = 15;
+const BUILD = 16;
 const ROUND = 90, PER_GIFT = 100, PER_BUMP = 25;
 const $ = id => document.getElementById(id);
 const cv = $('c'), g = cv.getContext('2d');
@@ -112,12 +112,12 @@ const GIFT = (() => {
 })();
 const PAPER = [['#ff6fd0','#ffffff'], ['#ffb02e','#ffffff'], ['#c58bff','#ffe45c']];
 
-// Three presents strung through wave w, front to back, each a short hop from the one before,
+// Three presents in wave w, near its beginning, middle and end, each a hop from the one before,
 // so a good pilot can take all of them in one pass.
 function newGifts(w){
   let x = rnd(-9,9), y = rnd(-6,6);
   return [-.8, 0, .8].map((depth, i) => {
-    if(i){ const a = rnd(0, 6.3), hop = rnd(9,13); x += Math.cos(a)*hop; y += Math.sin(a)*hop*.8; }
+    if(i){ const a = rnd(0, 6.3), hop = rnd(18,32); x += Math.cos(a)*hop; y += Math.sin(a)*hop*.8; }
     const c = PAPER[Math.random()*PAPER.length|0];
     return {w, m:{v:GIFT.v}, parts:[[GIFT.box, c[0]], [GIFT.rib, c[1]]], r:2.6, ax:0.4, ay:rnd(0,6), a:0,
       p:add(add(add(w.c, me.r, x), me.u, y), me.f, depth*WAVE_DEPTH)};
@@ -154,9 +154,9 @@ function swept(a, b, rad){
 const FAR = 320, NEAR = 0.4;
 const VMAX = 216;
 const WAVE_SPEED = 20;                    // how fast waves sweep toward you, even when you are stopped
-const WAVE_DEPTH = 55;                    // half-depth of a wave
-const REACH = 560;                        // waves farther than this are dropped
-const START_WAIT = 3, START_DIST = 200;   // seconds of empty space at the start; where a wave appears when none is ahead
+const WAVE_DEPTH = 220;                   // half-depth of a wave
+const REACH = 1400;                       // waves farther than this are dropped
+const START_WAIT = 3, START_DIST = 365;   // seconds of empty space at the start; where a wave appears when none is ahead
 // ship orientation: right, up and forward unit vectors (no horizon, no limits)
 const me = {p:[0,0,0], r:[1,0,0], u:[0,1,0], f:[0,0,1], speed:14};
 let left = 90, got = [], objs = [], waves = [], stars = [], presents = [], gifts = 0, sparks = [], cheer = 0, target = 14, bounce = 0, shake = 0, safe = 0, hits = 0, dist = 0, running = false;
@@ -183,11 +183,12 @@ function addWave(d){
   lastShape = another(SHAPES.length, lastShape);
   lastColor = another(COLORS.length, lastColor);
   const w = {c:add(me.p, me.f, d), v:add([0,0,0], me.f, -WAVE_SPEED)};   // aimed back at where you are now
-  const uniform = Math.random() < 0.5, size = rnd(1.5, 2.3), count = Math.round(rnd(120, 200));
+  const uniform = Math.random() < 0.5, size = rnd(1.5, 2.3), count = Math.round(rnd(480, 800));
   for(let i=0;i<count;i++){
-    // random point in a flattened ball around the center
-    let x, y, z;
-    do { x = rnd(-1,1); y = rnd(-1,1); z = rnd(-1,1); } while(x*x + y*y + z*z > 1);
+    // random point in a long flattened tube around the center, evenly filled from front to back
+    let x, y;
+    do { x = rnd(-1,1); y = rnd(-1,1); } while(x*x + y*y > 1);
+    const z = rnd(-1,1);
     objs.push({w, m:SHAPES[lastShape], col:COLORS[lastColor], r: uniform ? size : rnd(0.8, 3.6),
       p:add(add(add(w.c, me.r, x*75), me.u, y*50), me.f, z*WAVE_DEPTH),
       ax:rnd(0,6), ay:rnd(0,6), wx:rnd(-1.4,1.4), wy:rnd(-1.4,1.4), v:add(w.v, [rnd(-1.2,1.2), rnd(-1.2,1.2), rnd(-1.2,1.2)], 1), a:0});

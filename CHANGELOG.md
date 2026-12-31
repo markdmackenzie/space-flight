@@ -1,5 +1,9 @@
 # Changes
 
+## Build 16 (2026-12-30)
+- Waves are four times as long.
+- One present near the start of each wave, one near the middle and one near the end.
+
 ## Build 15 (2026-12-30)
 - The three presents are strung front to back through each wave with a clear lane, so all three can be taken in one pass.
 - Waves are deeper (longer to fly through), with more shapes to match.
