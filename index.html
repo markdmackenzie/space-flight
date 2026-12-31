@@ -44,12 +44,11 @@ button{font:inherit;color:inherit;background:none;border:1.5px solid #7f8cff;bor
   <p id="result" hidden></p>
   <p id="how">Catch as many presents as you can in <b>90 seconds</b>. Bumps cost points. <b>Turn your phone like a steering wheel</b> to steer. <b>Tip the top away</b> to dive, <b>toward you</b> to climb. Set your speed with the <b>thumb slider</b>.</p>
   <button id="tilt">Start with tilt</button>
-  <button id="touch">Start with touch</button>
   <button id="flip">Up/down: normal</button>
   <p id="note"></p>
 </div>
 <script>
-const BUILD = 19;
+const BUILD = 20;
 const ROUND = 90, PER_GIFT = 100, PER_BUMP = 25;
 const $ = id => document.getElementById(id);
 const cv = $('c'), g = cv.getContext('2d');
@@ -346,7 +345,7 @@ function newRound(){
   reset();
   setKnob(START_T);
   $('heading').textContent = 'Spaceflight'; $('result').hidden = true; $('how').hidden = false;
-  $('tilt').textContent = 'Start with tilt'; $('touch').textContent = 'Start with touch';
+  $('tilt').textContent = 'Start with tilt';
 }
 // high score, kept on this device
 const BEST_KEY = 'spaceflight.best';
@@ -360,10 +359,10 @@ function finish(){
   $('heading').textContent = 'Time!';
   $('result').innerHTML = `Presents ${gifts} × ${PER_GIFT} = ${gifts*PER_GIFT}<br>Bumps ${hits} × −${PER_BUMP} = −${hits*PER_BUMP}<br><b>Score ${score}</b><br>${record ? 'New high score!' : 'High score ' + best}`;
   $('result').hidden = false; $('how').hidden = true;
-  $('tilt').textContent = 'Play again with tilt'; $('touch').textContent = 'Play again with touch';
+  $('tilt').textContent = 'Play again with tilt';
   $('menu').hidden = false; $('bar').hidden = true; slider.hidden = true;
   // a steering thumb shouldn't restart the game by accident
-  for(const id of ['tilt','touch']){ $(id).disabled = true; setTimeout(() => $(id).disabled = false, 1000); }
+  $('tilt').disabled = true; setTimeout(() => $('tilt').disabled = false, 1000);
 }
 function begin(m){
   if(left <= 0) newRound();
@@ -375,7 +374,7 @@ function begin(m){
 }
 function noTilt(msg){
   running = false; $('menu').hidden = false; $('bar').hidden = true; slider.hidden = true;
-  $('note').textContent = msg || 'Tilt isn’t available here. In the Claude app it is blocked: open this page’s link in Safari instead. Touch works anywhere.';
+  $('note').textContent = msg || 'Tilt isn’t available here. In the Claude app it is blocked: open this page’s link in Safari instead.';
 }
 $('tilt').onclick = async () => {
   try{
@@ -388,12 +387,11 @@ $('tilt').onclick = async () => {
       if(v && v !== 'granted'){ await perms.request(['motion']); $('note').textContent = 'Tap “Start with tilt” again.'; return; }
     }
     if(D.requestPermission && await D.requestPermission() !== 'granted')
-      return noTilt('Motion access was not allowed. Reload the page to be asked again, or use touch.');
+      return noTilt('Motion access was not allowed. Reload the page to be asked again.');
     gotEvent = false; begin('tilt');
     setTimeout(() => { if(mode==='tilt' && !gotEvent) noTilt(); }, 1200);
   }catch(err){ noTilt(); }
 };
-$('touch').onclick = () => begin('touch');
 $('center').onclick = () => neutral = null;
 $('pause').onclick = () => {
   running = false; $('menu').hidden = false; $('bar').hidden = true; slider.hidden = true;

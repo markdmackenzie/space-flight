@@ -1,5 +1,8 @@
 # Changes
 
+## Build 20 (2026-12-30)
+- Removed the "Start with touch" button. Play is by tilt.
+
 ## Build 19 (2026-12-30)
 - The app checks for a newer build, asks "Update ready", updates on OK and then confirms the build number.
 
