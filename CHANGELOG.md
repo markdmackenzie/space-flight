@@ -1,5 +1,11 @@
 # Changes
 
+## Build 26 (2026-12-30)
+- Speed rises evenly from 24 in wave 1 to 72 in wave 10.
+- Wave 1 has 14 shapes instead of 28. Later waves have more, so they stay as crowded at the higher speed.
+- Crosshair at the center. Bottom readouts at half opacity. No "+100" after a catch.
+- Final screen shows only the score, high score and Play again.
+
 ## Build 25 (2026-12-30)
 - Wave number added to the readouts along the bottom.
 

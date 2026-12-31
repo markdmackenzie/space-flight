@@ -47,7 +47,7 @@ button{font:inherit;color:inherit;background:none;border:1.5px solid #7f8cff;bor
   <p id="note"></p>
 </div>
 <script>
-const BUILD = 25;
+const BUILD = 26;
 const PER_GIFT = 100, PER_BUMP = 25;
 const $ = id => document.getElementById(id);
 const cv = $('c'), g = cv.getContext('2d');
@@ -160,8 +160,8 @@ const NEAR = 0.4, FAR = 2500;             // far enough that a new wave starts a
 const VMAX = 216;
 // The ten waves: closing speed, number of shapes, and their smallest and largest size.
 const LEVELS = [
-  [32,  28, 8,   12 ], [36,  55, 6,   9  ], [41,  90, 4.5, 7  ], [46, 140, 3.5, 6  ], [51, 200, 3,   5  ],
-  [56, 270, 2.5, 4.5], [61, 345, 2.2, 4.2], [66, 430, 2,   3.8], [71, 520, 1.8, 3.5], [76, 620, 1.6, 3.2]
+  [32,  14, 8,   12 ], [39,  60, 6,   9  ], [46, 101, 4.5, 7  ], [53, 161, 3.5, 6  ], [60, 235, 3,   5  ],
+  [68, 328, 2.5, 4.5], [75, 424, 2.2, 4.2], [82, 534, 2,   3.8], [89, 652, 1.8, 3.5], [96, 783, 1.6, 3.2]
 ];
 const WAVE_SECONDS = 18, REST = 6, START_WAIT = 3;
 const SPAWN = 2200;                       // distance to the front of a new wave
@@ -338,7 +338,7 @@ if(window.claude?.use) window.claude.use('permissions').then(p => perms = p).cat
 
 function newRound(){
   reset();
-  $('heading').textContent = 'Space Flight'; $('result').hidden = true; $('how').hidden = false;
+  $('heading').hidden = false; $('result').hidden = true; $('how').hidden = false;
   $('tilt').textContent = 'Start';
 }
 // high score, kept on this device
@@ -348,10 +348,9 @@ try{ best = Number(localStorage.getItem(BEST_KEY)) || 0; }catch(e){}
 function finish(){
   running = false; drag = null; steer = climb = 0;
   const score = Math.max(0, gifts*PER_GIFT - hits*PER_BUMP);
-  const record = score > best;
-  if(record){ best = score; try{ localStorage.setItem(BEST_KEY, best); }catch(e){} }
-  $('heading').textContent = 'All 10 waves done!';
-  $('result').innerHTML = `Presents ${gifts} × ${PER_GIFT} = ${gifts*PER_GIFT}<br>Bumps ${hits} × −${PER_BUMP} = −${hits*PER_BUMP}<br><b>Score ${score}</b><br>${record ? 'New high score!' : 'High score ' + best}`;
+  if(score > best){ best = score; try{ localStorage.setItem(BEST_KEY, best); }catch(e){} }
+  $('heading').hidden = true;
+  $('result').innerHTML = `<b>Score ${score}</b><br>High score ${best}`;
   $('result').hidden = false; $('how').hidden = true;
   $('tilt').textContent = 'Play again';
   $('menu').hidden = false; $('bar').hidden = true; slider.hidden = true;
@@ -492,9 +491,7 @@ function draw(){
       const d = (1 - Math.exp(-t*3))*H*0.55, x = W/2 + k.x*d, y = H/2 + k.y*d + t*t*50;
       g.strokeStyle = k.c; g.beginPath(); g.moveTo(x,y); g.lineTo(x - k.x*12, y - k.y*12); g.stroke();
     }
-    g.fillStyle = '#fff'; g.font = '600 26px -apple-system,system-ui,sans-serif'; g.textAlign = 'center';
-    g.fillText(`+${PER_GIFT}`, W/2, H*0.3 - t*14);
-    g.textAlign = 'left'; g.globalAlpha = 1;
+    g.globalAlpha = 1;
   }
 
   const pad = 24 + (W > H ? 34 : 0);
@@ -507,6 +504,12 @@ function draw(){
   };
   g.textAlign = 'left'; g.fillStyle = '#dfe6ff'; g.font = '13px -apple-system,system-ui,sans-serif';
   if(!$('menu').hidden) return;        // nothing but the menu on the opening screen
+  // crosshair: where the ship is heading
+  g.strokeStyle = '#ffffff99'; g.lineWidth = 1.5; g.lineCap = 'butt';
+  g.beginPath();
+  for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]){ g.moveTo(W/2 + dx*5, H/2 + dy*5); g.lineTo(W/2 + dx*14, H/2 + dy*14); }
+  g.stroke();
+  g.globalAlpha = 0.5;                 // faint readouts
   // one row of small readouts, each in a fixed-width slot, spread to fit the screen
   const slots = [['Wave', Math.min(level+1, LEVELS.length), 2], ['Speed', Math.round(me.speed), 2],
     [`build ${BUILD}`], ['Presents', gifts, 2], ['Bumps', hits, 3]]
@@ -520,6 +523,7 @@ function draw(){
     if(k.cells) num(k.n, x + k.lw + 5, H-16, k.cells);
     x += width(k) + gap;
   }
+  g.globalAlpha = 1;
 }
 
 let last = performance.now();
