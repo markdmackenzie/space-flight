@@ -1,5 +1,8 @@
 # Changes
 
+## Build 17 (2026-12-30)
+- Fixed: a wave could vanish while you were in it, after turning.
+
 ## Build 16 (2026-12-30)
 - Waves are four times as long.
 - One present near the start of each wave, one near the middle and one near the end.

@@ -45,7 +45,7 @@ button{font:inherit;color:inherit;background:none;border:1.5px solid #7f8cff;bor
   <p id="note"></p>
 </div>
 <script>
-const BUILD = 16;
+const BUILD = 17;
 const ROUND = 90, PER_GIFT = 100, PER_BUMP = 25;
 const $ = id => document.getElementById(id);
 const cv = $('c'), g = cv.getContext('2d');
@@ -207,24 +207,47 @@ function inWave(){
     return Math.abs(along) < WAVE_DEPTH && Math.hypot(...add(d, unit(w.v), -along)) < 100;
   });
 }
-// drop waves that are behind or far off, and keep two lined up ahead
+// Where we are relative to a wave, independent of which way the ship is pointing:
+// along its path (positive = still coming), off to the side, and clear of its nearest edge.
+function bearing(w){
+  const d = add(me.p, w.c, -1), axis = unit(w.v), along = dot(d, axis);
+  const side = Math.hypot(...add(d, axis, -along));
+  const gap = Math.hypot(Math.max(0, Math.abs(along) - WAVE_DEPTH), Math.max(0, side - 90));
+  return {along, side, gap, dist:Math.hypot(...d)};
+}
+// A wave is only ever removed when none of it can be seen, and it isn't on its way to us.
+function gone(w){
+  const b = bearing(w);
+  return b.dist > REACH + WAVE_DEPTH || (b.gap > FAR + 40 && (b.along < 0 || b.side > 450));
+}
+function dropWaves(out){
+  waves = waves.filter(w => !out.includes(w));
+  objs = objs.filter(o => !out.includes(o.w));
+  presents = presents.filter(p => !out.includes(p.w));
+}
+// drop waves we've finished with, and keep the next ones coming
 function tendWaves(){
-  const before = waves.length;
-  waves = waves.filter(w => { const c = toCam(w.c); return c[2] > -WAVE_DEPTH - 20 && Math.hypot(...c) < REACH; });
-  if(waves.length > 4) waves.splice(0, waves.length - 4);
-  if(waves.length !== before){
-    objs = objs.filter(o => waves.includes(o.w));
-    presents = presents.filter(p => waves.includes(p.w));
-  }
+  const out = waves.filter(gone);
+  if(out.length) dropWaves(out);
   if(spawnWait > 0) return;
-  const ahead = waves.map(w => toCam(w.c)).filter(c => c[2] > 0.6*Math.hypot(...c));
+  const coming = waves.filter(w => {
+    const b = bearing(w);
+    return b.along > 0 && b.side < 300 && (toCam(w.c)[2] > 0 || b.gap < FAR);
+  });
+  if(coming.length >= 2) return;
   // a 3-4 second break between waves, judged at your present speed
-  if(ahead.length < 2){
-    const d = ahead.length
-      ? Math.max(...ahead.map(c => c[2])) + 2*WAVE_DEPTH + pause*(WAVE_SPEED + me.speed) : START_DIST;
-    // wait until there is room: a wave placed beyond REACH would be dropped straight away
-    if(d < REACH - 20){ addWave(d); pause = rnd(3,4); }
+  let d = coming.length
+    ? Math.max(...coming.map(w => bearing(w).dist)) + 2*WAVE_DEPTH + pause*(WAVE_SPEED + me.speed) : START_DIST;
+  if(inWave()) d = Math.max(d, FAR + WAVE_DEPTH + 40);   // don't drop a new one on top of this one
+  // wait until there is room: a wave placed beyond REACH would be dropped straight away
+  if(d >= REACH - 20) return;
+  if(waves.length >= 4){
+    // make room only by removing one that is entirely out of sight
+    const hidden = waves.filter(w => !coming.includes(w) && bearing(w).gap > FAR + 40);
+    if(!hidden.length) return;
+    dropWaves([hidden.sort((a,b) => bearing(b).dist - bearing(a).dist)[0]]);
   }
+  addWave(d); pause = rnd(3,4);
 }
 function reset(){
   Object.assign(me, {p:[0,0,0], r:[1,0,0], u:[0,1,0], f:[0,0,1], speed:14});
