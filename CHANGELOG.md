@@ -1,5 +1,9 @@
 # Changes
 
+## Build 23 (2026-12-30)
+- Opening screen is just "Space Flight", one line of text and Start.
+- Nothing across the top during play except the Re-center and Pause buttons. Speed, build, presents and bumps are along the bottom.
+
 ## Build 22 (2026-12-30)
 - The ship can't leave the field of objects, and waves always come straight at you.
 - Left and right now work like up and down: the angle of the phone sets the angle of the nose. A level phone flies straight.

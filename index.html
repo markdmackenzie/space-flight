@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Spaceflight</title>
+<title>Space Flight</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="apple-mobile-web-app-title" content="Spaceflight">
+<meta name="apple-mobile-web-app-title" content="Space Flight">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="claude:search" content="A first-person space flying game for a phone held in landscape. Turn the phone like a steering wheel to go left and right, tip it to go up and down, and collect presents while dodging tumbling wireframe shapes across ten waves that get harder and faster.">
 <style>
@@ -40,15 +40,14 @@ button{font:inherit;color:inherit;background:none;border:1.5px solid #7f8cff;bor
 <div id="bar" hidden><button id="center">Re-center</button><button id="pause">Pause</button></div>
 <div id="slider" hidden role="slider" aria-label="Speed"><div id="knob"></div></div>
 <div id="menu">
-  <h1 id="heading">Spaceflight</h1>
+  <h1 id="heading">Space Flight</h1>
   <p id="result" hidden></p>
-  <p id="how">Collect presents through <b>10 waves</b>, each faster and more crowded. Bumps cost points. <b>Turn your phone like a steering wheel</b> to steer. <b>Tip the top away</b> to dive, <b>toward you</b> to climb.</p>
-  <button id="tilt">Start with tilt</button>
-  <button id="flip">Up/down: normal</button>
+  <p id="how">Collect as many presents as you can.</p>
+  <button id="tilt">Start</button>
   <p id="note"></p>
 </div>
 <script>
-const BUILD = 22;
+const BUILD = 23;
 const PER_GIFT = 100, PER_BUMP = 25;
 const $ = id => document.getElementById(id);
 const cv = $('c'), g = cv.getContext('2d');
@@ -339,8 +338,8 @@ if(window.claude?.use) window.claude.use('permissions').then(p => perms = p).cat
 
 function newRound(){
   reset();
-  $('heading').textContent = 'Spaceflight'; $('result').hidden = true; $('how').hidden = false;
-  $('tilt').textContent = 'Start with tilt';
+  $('heading').textContent = 'Space Flight'; $('result').hidden = true; $('how').hidden = false;
+  $('tilt').textContent = 'Start';
 }
 // high score, kept on this device
 const BEST_KEY = 'spaceflight.best';
@@ -354,7 +353,7 @@ function finish(){
   $('heading').textContent = 'All 10 waves done!';
   $('result').innerHTML = `Presents ${gifts} × ${PER_GIFT} = ${gifts*PER_GIFT}<br>Bumps ${hits} × −${PER_BUMP} = −${hits*PER_BUMP}<br><b>Score ${score}</b><br>${record ? 'New high score!' : 'High score ' + best}`;
   $('result').hidden = false; $('how').hidden = true;
-  $('tilt').textContent = 'Play again with tilt';
+  $('tilt').textContent = 'Play again';
   $('menu').hidden = false; $('bar').hidden = true; slider.hidden = true;
   // a steering thumb shouldn't restart the game by accident
   $('tilt').disabled = true; setTimeout(() => $('tilt').disabled = false, 1000);
@@ -379,7 +378,7 @@ $('tilt').onclick = async () => {
       const s = await perms.state('motion');
       const v = typeof s === 'string' ? s : s?.motion ?? s?.state;
       if(v === 'unavailable') return noTilt();
-      if(v && v !== 'granted'){ await perms.request(['motion']); $('note').textContent = 'Tap “Start with tilt” again.'; return; }
+      if(v && v !== 'granted'){ await perms.request(['motion']); $('note').textContent = 'Tap the button again.'; return; }
     }
     if(D.requestPermission && await D.requestPermission() !== 'granted')
       return noTilt('Motion access was not allowed. Reload the page to be asked again.');
@@ -390,8 +389,8 @@ $('tilt').onclick = async () => {
 $('center').onclick = () => neutral = null;
 $('pause').onclick = () => {
   running = false; $('menu').hidden = false; $('bar').hidden = true; slider.hidden = true;
+  $('tilt').textContent = 'Resume';
 };
-$('flip').onclick = () => { invert = !invert; $('flip').textContent = 'Up/down: ' + (invert ? 'flipped' : 'normal'); };
 
 /* ---------- update ---------- */
 function step(dt){
@@ -508,29 +507,13 @@ function draw(){
     String(n).padStart(cells).split('').forEach((c,i) => g.fillText(c, x + i*8 + 4, y));
     g.textAlign = 'left';
   };
-  const top = $('safe').offsetHeight;
-  g.fillText('Bumps', pad, top+22); num(hits, pad+46, top+22, 3);
-
-  g.fillStyle = '#fff'; g.font = '600 24px -apple-system,system-ui,sans-serif'; g.textAlign = 'center';
-  g.fillText(`Wave ${Math.min(level+1, LEVELS.length)} of ${LEVELS.length}`, W/2, top+30);
-
-  // one little present per capture, in its own colors
-  const step = 15, per = Math.max(1, Math.floor((W - 2*pad)/step));
-  got.forEach(([box, ribbon], i) => {
-    const n = Math.min(per, got.length - (i/per|0)*per);
-    const x = W/2 - n*step/2 + (i%per)*step + 3, y = top + 46 + (i/per|0)*step;
-    g.save(); g.translate(x, y); g.scale(.65, .65); g.translate(-x, -y);
-    g.lineWidth = 2;
-    g.strokeStyle = box; g.strokeRect(x, y+4, 16, 12);
-    g.strokeStyle = ribbon; g.beginPath();
-    g.moveTo(x+8, y+16); g.lineTo(x+8, y+4);
-    g.lineTo(x+3, y); g.lineTo(x+4, y+4); g.moveTo(x+8, y+4); g.lineTo(x+13, y); g.lineTo(x+12, y+4);
-    g.stroke(); g.restore();
-  });
   g.textAlign = 'left'; g.fillStyle = '#dfe6ff'; g.font = '13px -apple-system,system-ui,sans-serif';
+  if(!$('menu').hidden) return;        // nothing but the menu on the opening screen
   const v = Math.round(me.speed);
   g.fillText(v < 0 ? 'Reverse' : 'Speed', pad, H-16); num(Math.abs(v), pad+56, H-16, 3);
-  g.fillText(`build ${BUILD}`, pad+100, H-16);
+  g.fillText(`build ${BUILD}`, pad+92, H-16);
+  g.fillText('Presents', pad+158, H-16); num(gifts, pad+212, H-16, 3);
+  g.fillText('Bumps', pad+258, H-16); num(hits, pad+298, H-16, 3);
 }
 
 let last = performance.now();
