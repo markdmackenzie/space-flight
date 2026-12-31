@@ -48,7 +48,7 @@ button{font:inherit;color:inherit;background:none;border:1.5px solid #7f8cff;bor
   <p id="note"></p>
 </div>
 <script>
-const BUILD = 21;
+const BUILD = 22;
 const PER_GIFT = 100, PER_BUMP = 25;
 const $ = id => document.getElementById(id);
 const cv = $('c'), g = cv.getContext('2d');
@@ -177,16 +177,21 @@ const add = (a,b,k) => [a[0]+b[0]*k, a[1]+b[1]*k, a[2]+b[2]*k];
 const unit = a => { const l = Math.hypot(...a); return [a[0]/l, a[1]/l, a[2]/l]; };
 const toCam = p => { const d = add(p, me.p, -1); return [dot(d,me.r), dot(d,me.u), dot(d,me.f)]; };
 
-const MAX_PITCH = 35 * Math.PI/180;      // nose up or down at full tilt
+const MAX_YAW = 25 * Math.PI/180, MAX_PITCH = 22 * Math.PI/180;   // how far the nose swings at full tilt
+const XMAX = 40, YMAX = 26, EDGE = 14;   // how far the ship can go inside the field, and where it starts to level out
 // right, up and forward for a heading and nose angle
 function axes(yaw, pitch){
   const sy = Math.sin(yaw), cy = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch);
   return {r:[cy, 0, -sy], u:[-sp*sy, cp, -sp*cy], f:[cp*sy, sp, cp*cy]};
 }
-// left and right turn at a rate; up and down set the nose angle, so level phone means level flight
+// Waves always come straight down the z axis. Tilting the phone angles the nose, which slides the ship
+// across the field; level phone means straight ahead. Near an edge the nose eases back to straight,
+// so the field never leaves the view.
 function turn(steer, climb, dt){
-  me.yaw += steer*1.15*dt;
-  me.pitch += clamp((climb*MAX_PITCH - me.pitch)*4, -1.2, 1.2)*dt;
+  const room = (want, at, max) => want*at > 0 ? want*clamp((max - Math.abs(at))/EDGE, 0, 1) : want;
+  const ease = Math.min(1, dt*5);
+  me.yaw += (room(steer, me.p[0], XMAX)*MAX_YAW - me.yaw)*ease;
+  me.pitch += (room(climb, me.p[1], YMAX)*MAX_PITCH - me.pitch)*ease;
   Object.assign(me, axes(me.yaw, me.pitch));
 }
 // a different choice from last time
@@ -197,8 +202,8 @@ function addWave(n){
   const [closing, count, small, big] = LEVELS[n];
   lastShape = another(SHAPES.length, lastShape);
   lastColor = another(COLORS.length, lastColor);
-  const {r, u, f} = axes(me.yaw, 0), half = closing*WAVE_SECONDS/2;
-  const w = {r, u, f, half, v:[0,0,0], age:0, speed:closing*0.25, c:add(me.p, f, SPAWN + half)};
+  const {r, u, f} = axes(0, 0), half = closing*WAVE_SECONDS/2;
+  const w = {r, u, f, half, v:[0,0,0], age:0, speed:closing*0.25, c:[0, 0, me.p[2] + SPAWN + half]};
   const mine = newGifts(w);
   // a straight run from one present to the next is always clear
   const path = [add(mine[0].p, f, -60), ...mine.map(p => p.p)];
@@ -403,6 +408,7 @@ function step(dt){
   if(bounce > 0){ bounce -= dt; v = -24 * Math.max(0, bounce/0.8); if(bounce <= 0) me.speed = 0; }
   const before = me.p;
   me.p = add(me.p, me.f, v*dt);
+  me.p[0] = clamp(me.p[0], -XMAX, XMAX); me.p[1] = clamp(me.p[1], -YMAX, YMAX);
   dist += Math.max(0, v)*dt;
   safe -= dt; shake = Math.max(0, shake - dt*2);
   // camera position before this frame's movement, for swept hit tests
