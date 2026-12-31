@@ -47,7 +47,7 @@ button{font:inherit;color:inherit;background:none;border:1.5px solid #7f8cff;bor
   <p id="note"></p>
 </div>
 <script>
-const BUILD = 24;
+const BUILD = 25;
 const PER_GIFT = 100, PER_BUMP = 25;
 const $ = id => document.getElementById(id);
 const cv = $('c'), g = cv.getContext('2d');
@@ -502,16 +502,24 @@ function draw(){
   // each digit gets its own fixed cell so readouts never shift
   const num = (n, x, y, cells) => {
     g.textAlign = 'center';
-    String(n).padStart(cells).split('').forEach((c,i) => g.fillText(c, x + i*8 + 4, y));
+    String(n).padEnd(cells).split('').forEach((c,i) => g.fillText(c, x + i*8 + 4, y));
     g.textAlign = 'left';
   };
   g.textAlign = 'left'; g.fillStyle = '#dfe6ff'; g.font = '13px -apple-system,system-ui,sans-serif';
   if(!$('menu').hidden) return;        // nothing but the menu on the opening screen
-  const v = Math.round(me.speed);
-  g.fillText(v < 0 ? 'Reverse' : 'Speed', pad, H-16); num(Math.abs(v), pad+56, H-16, 3);
-  g.fillText(`build ${BUILD}`, pad+92, H-16);
-  g.fillText('Presents', pad+158, H-16); num(gifts, pad+212, H-16, 3);
-  g.fillText('Bumps', pad+258, H-16); num(hits, pad+298, H-16, 3);
+  // one row of small readouts, each in a fixed-width slot, spread to fit the screen
+  const slots = [['Wave', Math.min(level+1, LEVELS.length), 2], ['Speed', Math.round(me.speed), 2],
+    [`build ${BUILD}`], ['Presents', gifts, 2], ['Bumps', hits, 3]]
+    .map(([label, n, cells]) => ({label, n, cells, lw:Math.ceil(g.measureText(label).width)}));
+  const width = k => k.lw + (k.cells ? 5 + k.cells*8 : 0);
+  const side = W > H ? pad : 14, total = slots.reduce((t,k) => t + width(k), 0);
+  const gap = clamp((W - 2*side - total)/(slots.length - 1), 4, 24);
+  let x = side;
+  for(const k of slots){
+    g.fillText(k.label, x, H-16);
+    if(k.cells) num(k.n, x + k.lw + 5, H-16, k.cells);
+    x += width(k) + gap;
+  }
 }
 
 let last = performance.now();

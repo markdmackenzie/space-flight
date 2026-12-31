@@ -1,5 +1,8 @@
 # Changes
 
+## Build 25 (2026-12-30)
+- Wave number added to the readouts along the bottom.
+
 ## Build 24 (2026-12-30)
 - Removed the Re-center button. Pause and Resume sets the neutral phone position again.
 
